@@ -29,7 +29,7 @@ Ein geschaffter Akt öffnet den nächsten; man kann jeden offenen Akt direkt sta
 
 ## Übungswelt per Link: Das Wegelabyrinth (Backtracking)
 
-`index.html?welt=labyrinth` öffnet nur diese Welt, mit eigenem Spielstand (der normale bleibt unberührt); auf der Weltkarte erscheint sie nicht. Fast aller Code sucht Wege nach dem Muster prüfen → setzen (`weg.append`) → weiter (Rekursion) → zurücknehmen (`weg.pop`): eigene Karten (Wegsucher, Rückzug, Fluchtweg, Beste Tour, Späte/Frühe Umkehr mit weniger ⏱), Gegner mit Backtracking-Absicht (Minotaurus vergisst `pop`, sein Weg wächst jede Runde), Debug-Raum „Vergessener Rückweg“, Schmieden „Alle Touren“ und „Die beste Tour“, Backtracking-Rätsel. 100 Rechenschritte pro Zug, Animation doppelt so schnell. Eigenschaften der Welt in `WORLDS.labyrinth` (`nurLink`, `nurSet`, `startdeck`, `zeit`, `tempo`, `bug`, `raetselKonzept`).
+`index.html?welt=labyrinth` öffnet nur diese Welt, mit eigenem Spielstand (der normale bleibt unberührt); auf der Weltkarte erscheint sie nicht. Fast aller Code sucht Wege nach dem Muster prüfen → setzen (`weg.append`) → weiter (Rekursion) → zurücknehmen (`weg.pop`): eigene Karten (Wegsucher, Rückzug, Fluchtweg, Beste Tour, Späte/Frühe Umkehr mit weniger ⏱), Gegner mit Backtracking-Absicht (Minotaurus vergisst `pop`, sein Weg wächst jede Runde), Debug-Raum „Vergessener Rückweg“, Schmieden „Alle Touren“ und „Die beste Tour“, Backtracking-Rätsel. 130 Rechenschritte pro Zug, Animation doppelt so schnell. Eigenschaften der Welt in `WORLDS.labyrinth` (`nurLink`, `nurSet`, `startdeck`, `zeit`, `tempo`, `bug`, `raetselKonzept`).
 
 ## Akte
 

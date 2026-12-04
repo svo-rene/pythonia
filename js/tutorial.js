@@ -116,7 +116,7 @@ const idle = () => !running() && !!document.querySelector('.end-turn:not([disabl
 
 export function tutorialMap() {
   runTutorial('karte', [
-    { sel: '.cave', text: '<b>Willkommen in Pythonia!</b> Das ist die Höhle der Verzweigungen. Jedes Symbol ist ein Raum, oben wartet der Boss.' },
+    { sel: '.cave', text: '<b>Willkommen in Pythonia!</b> Das ist die Karte dieser Welt. Jedes Symbol ist ein Raum, oben wartet der Boss.' },
     { sel: '.mnode.open', text: 'Du kannst nur den Linien nach oben folgen. Tippe auf einen <b>leuchtenden Raum</b>.', click: true },
   ]);
 }

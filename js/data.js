@@ -1191,7 +1191,8 @@ const SUCHE = (grenze) => [
 const WEGSUCHER = (saal) => [LAB_WEGE, LAB_KRAFT(saal), 'weg = []', 'treffer = []', ...SUCHE(8), 'suche("Tor", 0)', 'ziel_leben -= sum(treffer)'].join('\n');
 
 const UMKEHR_WEGE = 'wege = {"Tor": ["Gang", "Saal"], "Gang": ["Gruft", "Keller"], "Saal": [], "Gruft": [], "Keller": []}\nkraft = {"Tor": 0, "Gang": 6, "Saal": 4, "Gruft": 1, "Keller": 2}\ntreffer = []';
-const BESTE = (faktor) => [LAB_WEGE, LAB_KRAFT(4),
+const HAFEN = 'wege = {"Hafen": ["Markt", "Mole"], "Markt": ["Kirche", "Rathaus"], "Mole": ["Leuchtturm"],\n        "Kirche": [], "Rathaus": [], "Leuchtturm": []}\nkraft = {"Hafen": 0, "Markt": 2, "Mole": 4, "Kirche": 5, "Rathaus": 3, "Leuchtturm": 6}';
+const BESTE = (faktor, netz = 'tor') => [...(netz === 'hafen' ? [HAFEN] : [LAB_WEGE, LAB_KRAFT(4)]),
   'def beste(ort, summe):',
   '    summe = summe + kraft[ort]',
   '    if summe > 9:',
@@ -1204,8 +1205,8 @@ const BESTE = (faktor) => [LAB_WEGE, LAB_KRAFT(4),
   '        if wert > gross:',
   '            gross = wert',
   '    return gross',
-  `ziel_leben -= ${faktor} * beste("Tor", 0)`].join('\n');
-const FLUCHT = (faktor) => ['wege = {"Tor": ["Gang", "Saal"], "Gang": ["Gruft"], "Saal": ["Ausgang"], "Gruft": [], "Ausgang": []}',
+  `ziel_leben -= ${faktor} * beste("${netz === 'hafen' ? 'Hafen' : 'Tor'}", 0)`].join('\n');
+const FLUCHT = (wirkung) => ['wege = {"Zelle": ["Flur", "Luke"], "Flur": ["Wache", "Tür"], "Wache": [],\n        "Tür": ["Ausgang"], "Luke": [], "Ausgang": []}',
   'weg = []',
   'def flucht(ort):',
   '    weg.append(ort)',
@@ -1216,16 +1217,16 @@ const FLUCHT = (faktor) => ['wege = {"Tor": ["Gang", "Saal"], "Gang": ["Gruft"],
   '            return True',
   '    weg.pop()',
   '    return False',
-  'flucht("Tor")',
-  `block += ${faktor} * len(weg)`].join('\n');
-const RUECKZUG = (faktor) => [LAB_WEGE, 'weg = []', 'zurueck = []',
+  'flucht("Zelle")',
+  `block += ${wirkung}`].join('\n');
+const RUECKZUG = (faktor) => ['wege = {"Hof": ["Stall", "Turm"], "Stall": [], "Turm": ["Zinne"], "Zinne": []}', 'weg = []', 'zurueck = []',
   'def gehe(ort):',
   '    weg.append(ort)',
   '    for nach in wege[ort]:',
   '        gehe(nach)',
   '    weg.pop()',
   '    zurueck.append(ort)',
-  'gehe("Tor")',
+  'gehe("Hof")',
   `block += ${faktor} * len(zurueck)`].join('\n');
 const UMKEHR_SPAET = UMKEHR_WEGE + '\ndef suche(ort, summe):\n    summe = summe + kraft[ort]\n    if wege[ort] == [] and summe <= 5:\n        treffer.append(summe)\n    for nach in wege[ort]:\n        suche(nach, summe)\nsuche("Tor", 0)\nziel_leben -= 2 * sum(treffer)';
 const UMKEHR_FRUEH = UMKEHR_WEGE + '\ndef suche(ort, summe):\n    summe = summe + kraft[ort]\n    if summe > 5:\n        return\n    if wege[ort] == []:\n        treffer.append(summe)\n    for nach in wege[ort]:\n        suche(nach, summe)\nsuche("Tor", 0)\nziel_leben -= 2 * sum(treffer)';
@@ -1237,7 +1238,7 @@ Object.assign(CARDS, {
     up: { code: WEGSUCHER(5), text: 'Der Saal gibt 5 Kraft: 7 + 5 = 12 Schaden.' } },
   rueckzug: { set: 'backtracking', act: 3, name: 'Rückzug', cost: 1, concept: 'backtracking', type: 'skill',
     code: RUECKZUG(2),
-    text: 'Geht alle Orte ab und nimmt jeden wieder aus weg heraus. Jedes Zurückgehen gibt 2 Block: 4 Orte, 8 Block.',
+    text: 'Geht alle Orte der Burg ab und nimmt jeden wieder aus weg heraus. Jedes Zurückgehen gibt 2 Block: 4 Orte, 8 Block.',
     up: { code: RUECKZUG(3), text: '3 Block für jedes Zurückgehen: 12 Block.' } },
   umkehr: { set: 'backtracking', act: 3, name: 'Späte Umkehr', cost: 1, concept: 'backtracking', type: 'angriff', target: true,
     code: UMKEHR_SPAET,
@@ -1245,26 +1246,26 @@ Object.assign(CARDS, {
     up: { name: 'Frühe Umkehr', code: UMKEHR_FRUEH,
       text: 'Prüft sofort und kehrt am Gang um: gleicher Schaden, viel weniger Rechenschritte ⏱.' } },
   bestetour: { set: 'backtracking', act: 3, name: 'Beste Tour', cost: 2, concept: 'backtracking', type: 'angriff', target: true,
-    code: BESTE(2),
-    text: 'Sucht die stärkste Tour mit höchstens 9 Kraft (Tor → Gang → Gruft = 7) und trifft doppelt: 14 Schaden.',
-    up: { code: BESTE(3), text: 'Dreifach: 21 Schaden.' } },
+    code: BESTE(2, 'hafen'),
+    text: 'Sucht die stärkste Tour mit höchstens 9 Kraft. Der Leuchtturm wäre zu weit (10), am besten ist Hafen → Markt → Kirche = 7. Doppelt: 14 Schaden.',
+    up: { code: BESTE(3, 'hafen'), text: 'Dreifach: 21 Schaden.' } },
   fluchtweg: { set: 'backtracking', act: 3, name: 'Fluchtweg', cost: 0, concept: 'backtracking', type: 'skill',
-    code: FLUCHT(2),
-    text: 'Sucht den Weg zum Ausgang und hört beim ersten Treffer auf (True). Was dann noch in weg steht, ist der Weg: 3 Orte, 6 Block.',
-    up: { code: FLUCHT(3), text: '3 Block pro Ort auf dem Fluchtweg: 9 Block.' } },
+    code: FLUCHT('len(weg) + 2'),
+    text: 'Sucht den Weg zum Ausgang. An der Wache ist eine Sackgasse: zurück! Beim ersten Treffer hört die Suche auf (True). In weg steht dann der Fluchtweg: 4 Orte + 2 = 6 Block.',
+    up: { code: FLUCHT('2 * len(weg)'), text: '2 Block pro Ort auf dem Fluchtweg: 8 Block.' } },
 });
 
 Object.assign(ENEMIES, {
   irrlicht: { name: 'Irrlicht', hp: 28,
-    code: 'wege = {"A": ["B", "C"], "B": [], "C": ["D"], "D": []}\nkraft = {"A": 1, "B": 3, "C": 2, "D": 2}\ntreffer = []\ndef irr(ort, summe):\n    summe = summe + kraft[ort]\n    if summe > 6:\n        return\n    if wege[ort] == []:\n        treffer.append(summe)\n    for nach in wege[ort]:\n        irr(nach, summe)\nirr("A", 0)\nleben -= sum(treffer)' },
+    code: 'wege = {"A": ["B", "C"], "B": [], "C": ["D"], "D": []}\nkraft = {"A": 1, "B": 2, "C": 1, "D": 2}\ntreffer = []\ndef irr(ort, summe):\n    summe = summe + kraft[ort]\n    if summe > 6:\n        return\n    if wege[ort] == []:\n        treffer.append(summe)\n    for nach in wege[ort]:\n        irr(nach, summe)\nirr("A", 0)\nleben -= sum(treffer)' },
   pfadspinne: { name: 'Pfadspinne', hp: 34,
-    code: 'wege = {"N": ["O", "S"], "O": ["W"], "S": [], "W": []}\nweg = []\nlaengen = []\ndef spinne(ort):\n    weg.append(ort)\n    laengen.append(len(weg))\n    for nach in wege[ort]:\n        spinne(nach)\n    weg.pop()\nspinne("N")\nleben -= 3 * max(laengen)' },
+    code: 'wege = {"N": ["O", "S"], "O": ["W"], "S": [], "W": []}\nweg = []\nlaengen = []\ndef spinne(ort):\n    weg.append(ort)\n    laengen.append(len(weg))\n    for nach in wege[ort]:\n        spinne(nach)\n    weg.pop()\nspinne("N")\nleben -= 2 * max(laengen)' },
   labwaechter: { name: 'Labyrinthwächter', hp: 44, mem: { runde: 0 },
     code: 'wege = {"A": ["B", "C"], "B": ["D"], "C": [], "D": []}\nkraft = {"A": 0, "B": 4, "C": 6, "D": 3}\nrunde += 1\ndef angriff(ort, summe):\n    summe = summe + kraft[ort]\n    if summe > 4 + runde:\n        return 0\n    gross = summe\n    for nach in wege[ort]:\n        wert = angriff(nach, summe)\n        if wert > gross:\n            gross = wert\n    return gross\nleben -= angriff("A", 0)' },
   minotaurus: { name: 'Der Minotaurus', hp: 85, elite: true, mem: { weg: [] },
     code: '# Er vergisst zurückzugehen: Sein weg wird jede Runde länger!\nwege = {"Eingang": ["Links", "Rechts"], "Links": [], "Rechts": []}\ndef renne(ort):\n    weg.append(ort)\n    for nach in wege[ort]:\n        renne(nach)\nrenne("Eingang")\nleben -= len(weg) + 2' },
-  labkoenigin: { name: 'Die Labyrinthkönigin', hp: 170, boss: true, mem: { runde: 0 },
-    code: 'wege = {"Thron": ["Ost", "West"], "Ost": ["Gruft"], "West": [], "Gruft": []}\nkraft = {"Thron": 0, "Ost": 4, "West": 5, "Gruft": 4}\ntreffer = []\nrunde += 1\ndef jagd(ort, summe):\n    summe = summe + kraft[ort]\n    if summe > 4 + 2 * runde:\n        return\n    if wege[ort] == []:\n        treffer.append(summe)\n    for nach in wege[ort]:\n        jagd(nach, summe)\njagd("Thron", 0)\nif runde % 3 == 0:\n    mein_leben += sum(treffer)\nelse:\n    leben -= sum(treffer) + 3' },
+  labkoenigin: { name: 'Die Labyrinthkönigin', hp: 120, boss: true, mem: { runde: 0 },
+    code: 'wege = {"Thron": ["Ost", "West"], "Ost": ["Gruft"], "West": [], "Gruft": []}\nkraft = {"Thron": 0, "Ost": 4, "West": 5, "Gruft": 4}\ntreffer = []\nrunde += 1\ndef jagd(ort, summe):\n    summe = summe + kraft[ort]\n    if summe > 4 + 2 * runde:\n        return\n    if wege[ort] == []:\n        treffer.append(summe)\n    for nach in wege[ort]:\n        jagd(nach, summe)\njagd("Thron", 0)\nif runde % 3 == 0:\n    mein_leben += 3 * len(treffer)\nelse:\n    leben -= sum(treffer)' },
 });
 Object.assign(ENCOUNTERS, {
   irrlicht: ['irrlicht'],
@@ -1351,7 +1352,7 @@ const LAB_PLAN = [
   { typ: 'rast' },
 ];
 WORLDS.labyrinth = { name: 'Das Wegelabyrinth', icon: '🧭', nach: 3, level: 3, set: 'backtracking', plan: LAB_PLAN, boss: 'labboss',
-  nurLink: true, nurSet: true, zeit: 100, tempo: 0.5, bug: 'vergessener_rueckweg', raetselKonzept: 'backtracking',
+  nurLink: true, nurSet: true, zeit: 130, tempo: 0.5, bug: 'vergessener_rueckweg', raetselKonzept: 'backtracking',
   startdeck: ['funke', 'funke', 'schutz', 'schutz', 'wegsucher', 'wegsucher', 'rueckzug', 'fluchtweg', 'umkehr'],
   text: 'Alles hier sucht Wege: prüfen, hingehen, weitergehen, zurückgehen. Deine Karten, die Gegner, die Schmiede und die Rätsel – überall steckt Backtracking.',
-  intro: 'Im Wegelabyrinth probiert jeder Zauber Wege aus: Er prüft, ob es noch passt, setzt den Ort in weg (append), geht weiter (Rekursion) und nimmt ihn beim Zurückgehen wieder heraus (pop). Sieh in der Variablentafel zu, wie weg wächst und schrumpft. Jeder Zug hat 100 Rechenschritte ⏱ – wer früh prüft, spart Zeit.' };
+  intro: 'Im Wegelabyrinth probiert jeder Zauber Wege aus: Er prüft, ob es noch passt, setzt den Ort in weg (append), geht weiter (Rekursion) und nimmt ihn beim Zurückgehen wieder heraus (pop). Sieh in der Variablentafel zu, wie weg wächst und schrumpft. Jeder Zug hat 130 Rechenschritte ⏱ – wer früh prüft, spart Zeit.' };

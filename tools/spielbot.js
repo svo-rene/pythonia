@@ -360,7 +360,8 @@ export async function start(mode = 'gut', hero = 'magierin', { builds = null, ac
   await sleep(300);
   $('[data-a="new"]').click();
   await sleep(300);
-  (world ? $(`[data-world="${world}"]`) : $(`[data-act="${act}"]`)).click();
+  // Direktlink (?welt=…): "Betreten" führt gleich zur Figurenwahl
+  if (!$(`[data-hero="${hero}"]`)) (world ? $(`[data-world="${world}"]`) : $(`[data-act="${act}"]`)).click();
   await sleep(300);
   $(`[data-hero="${hero}"]`).click();
   log('start', `${mode} mit ${hero}`);
