@@ -1,7 +1,10 @@
 // Spielstand: dauerhafte Daten (meta) und der laufende Run (run). Gespeichert im Browser.
 import { CARDS, BUGS, HEROES, CONCEPTS, TALENTS, MAP_COLS, RELICS, ACTS, WORLDS } from './data.js';
 
-const KEY = 'zauberlehrling-v1';   // alter Projektname, bleibt, damit Spielstände erhalten bleiben
+let KEY = 'zauberlehrling-v1';   // alter Projektname, bleibt, damit Spielstände erhalten bleiben
+
+/** Direktlink auf eine Welt (?welt=…): eigener Spielstand, der den normalen nicht berührt. */
+export function setSaveSlot(name) { KEY = `zauberlehrling-v1-${name}`; }
 
 export function newMeta() {
   return {
@@ -161,6 +164,12 @@ export function newRun(heroId = 'magierin', { seedCode = '', stufe = 0, act = 1,
     game.run.hp += 6;
     game.run.level += 1;
     game.run.skipBonus = (game.run.skipBonus ?? 0) + 1;
+  }
+  // Welten mit eigenem Startdeck (z. B. Wegelabyrinth): Deck ersetzen, Grundeigenschaft bleibt
+  const welt = world !== 'haupt' ? WORLDS[world] : null;
+  if (welt?.startdeck) {
+    game.run.deck = welt.startdeck.map((id) => makeCard(id));
+    for (const c of game.run.deck) noteBook('cards', c.id);
   }
   game.run.map = generateMap(worldDef(game.run));
   game.meta.runs++;

@@ -1,5 +1,5 @@
 // Kartenkampf: Karten sind Python, Gegnerabsichten sind Python, beides läuft sichtbar Zeile für Zeile.
-import { ENEMIES, ENCOUNTERS, BUGS, BUG_BY_NAME, HEROES, RELICS, RULES, ZEIT_PRO_ZUG } from './data.js';
+import { ENEMIES, ENCOUNTERS, BUGS, BUG_BY_NAME, HEROES, RELICS, RULES, ZEIT_PRO_ZUG, WORLDS } from './data.js';
 import { relicCode, showRelics, unlockAchievement } from './relics.js';
 import { explainCode } from './explain.js';
 import { tutorialSeen, tutorialCombat, tutorialAct2, tutorialBuilds, tutorialAct3, tutorialAct4 } from './tutorial.js';
@@ -144,7 +144,9 @@ function allDead() {
   splitDead();
   return alive().length === 0;
 }   // Spielweisen (nach dem ersten Sieg über Akt 1)
-const speed = () => ({ schnell: 0.35, turbo: 0.02 }[game.meta.settings.tempo] ?? 1);   // turbo: nur für den Testbot
+// Welten mit langen Suchen (Wegelabyrinth) spielen die Schritte schneller ab (tempo < 1)
+const weltTempo = () => (game.run?.world && game.run.world !== 'haupt' ? WORLDS[game.run.world].tempo ?? 1 : 1);
+const speed = () => ({ schnell: 0.35, turbo: 0.02 }[game.meta.settings.tempo] ?? 1) * weltTempo();   // turbo: nur für den Testbot
 
 function drawCards(n) {
   for (let i = 0; i < n; i++) {
@@ -160,7 +162,8 @@ function drawCards(n) {
 function startTurn() {
   C.turn++;
   C.combo = 0;
-  if ((game.run.act ?? 1) >= 2) C.zeit = ZEIT_PRO_ZUG + 10 * ((game.run.act ?? 2) - 2);   // Komplexität: Rechenschritte pro Zug, später etwas mehr
+  const weltZeit = game.run.world && game.run.world !== 'haupt' ? WORLDS[game.run.world].zeit : null;
+  if ((game.run.act ?? 1) >= 2) C.zeit = weltZeit ?? ZEIT_PRO_ZUG + 10 * ((game.run.act ?? 2) - 2);   // Komplexität: Rechenschritte pro Zug, später etwas mehr
   C.energie = 3 + (C.turn === 1 && hasSkill('fruehstart') ? 1 : 0);
   C.maxEnergie = Math.max(3, C.energie);
   if (C.turn > 1) C.block = hasTalent('frost2') ? Math.floor(C.block / 2) : 0;

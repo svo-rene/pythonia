@@ -1,5 +1,5 @@
 // ?-Räume: kurze Code-Rätsel (Code im Kopf verfolgen) und kleine Entscheidungen wie bei Slay the Spire.
-import { CARDS, RIDDLES, CHOICE_EVENTS } from './data.js';
+import { CARDS, RIDDLES, CHOICE_EVENTS, WORLDS } from './data.js';
 import { game, save, rng, pick, makeCard, conceptUnlocked } from './state.js';
 import { runPy } from './natter.js';
 import { app, esc, codeView, varsView, toast } from './ui.js';
@@ -14,8 +14,10 @@ const FRAMES = [
   { icon: '📜', titel: 'Die alte Schriftrolle', text: 'Auf dem Boden liegt eine Schriftrolle mit einem Zauber und einer Frage.' },
 ];
 
+const weltKonzept = () => (game.run?.world && game.run.world !== 'haupt' ? WORLDS[game.run.world].raetselKonzept : null);
+
 export function eventRoom(done) {
-  if (rng() < 0.7) riddleRoom(done);
+  if (weltKonzept() || rng() < 0.7) riddleRoom(done);
   else choiceRoom(done);
 }
 
@@ -23,7 +25,8 @@ export function eventRoom(done) {
 function riddleRoom(done) {
   const meta = game.meta;
   meta.riddles ??= [];
-  const ok = Object.keys(RIDDLES).filter((k) => conceptUnlocked(RIDDLES[k].concept));
+  const nur = weltKonzept();
+  const ok = Object.keys(RIDDLES).filter((k) => (nur ? RIDDLES[k].concept === nur : conceptUnlocked(RIDDLES[k].concept)));
   const fresh = ok.filter((k) => !meta.riddles.includes(k));
   const key = pick(fresh.length ? fresh : ok);
   const r = RIDDLES[key];

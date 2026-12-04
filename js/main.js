@@ -4,7 +4,7 @@ import { eventRoom } from './events.js';
 import { showRelics, relicCode, relicView } from './relics.js';
 import { explainCode } from './explain.js';
 import { tutorialMap, resetTutorials } from './tutorial.js';
-import { game, save, load, newRun, cardDef, exportCode, importCode, resetAll, reachable, startNextAct, worldDef } from './state.js';
+import { game, save, load, newRun, cardDef, exportCode, importCode, resetAll, reachable, startNextAct, worldDef, setSaveSlot } from './state.js';
 import { heroSprite } from './sprites.js';
 import { loadNatter } from './natter.js';
 import { startCombat, rerenderCombat } from './combat.js';
@@ -58,8 +58,37 @@ function showDeck() {
 // Mail-Link erst beim Antippen zusammensetzen (Adresse steht so nicht lesbar im Quelltext)
 document.addEventListener('click', (e) => { const a = e.target.closest('[data-m]'); if (!a) return; e.preventDefault(); const [u, d] = a.dataset.m.split('|'); location.href = `mailto:${u}@${d}?subject=${encodeURIComponent('Pythonia')}`; });
 
+// ---------- Direktlink auf eine Welt (?welt=labyrinth) ----------
+// Öffnet nur diese Welt, mit eigenem Spielstand; die Weltkarte bleibt verborgen.
+const LINK_WELT = (() => { const w = new URLSearchParams(location.search).get('welt'); return w && WORLDS[w] ? w : null; })();
+const neuerRun = () => (LINK_WELT ? showHeroSelect({ act: WORLDS[LINK_WELT].level, world: LINK_WELT }) : showWorldMap());
+
+function showLinkTitle() {
+  topbar();
+  const w = WORLDS[LINK_WELT];
+  const run = game.run;
+  app().innerHTML = `<div class="title-screen">
+    <img class="logo-big" src="assets/logo.svg" alt="">
+    <h1>${w.icon} ${esc(w.name)}</h1>
+    <p class="subtitle">Pythonia</p>
+    <p class="act-intro">${esc(w.intro ?? w.text)}</p>
+    <div class="menu">
+      ${run ? '<button class="btn big" data-a="continue">Weiterspielen</button>' : ''}
+      <button class="btn big ${run ? 'secondary' : ''}" data-a="new">${w.icon} ${run ? 'Neu beginnen' : 'Betreten'}</button>
+      <button class="btn secondary" data-a="howto">So funktioniert's</button>
+    </div>
+    <p class="hint small">Versuche: ${game.meta.runs} · geschafft: ${game.meta.worldsDone.includes(LINK_WELT) ? 'ja ✔' : 'noch nicht'}</p></div>`;
+  app().querySelector('[data-a="continue"]')?.addEventListener('click', () => { enterPendingOrMap(); });
+  app().querySelector('[data-a="new"]').addEventListener('click', () => {
+    if (run && !confirm('Den laufenden Versuch abbrechen und neu beginnen?')) return;
+    neuerRun();
+  });
+  app().querySelector('[data-a="howto"]').addEventListener('click', showHowto);
+}
+
 // ---------- Titel ----------
 function showTitle() {
+  if (LINK_WELT) { showLinkTitle(); return; }
   topbar();
   const run = game.run;
   const m = game.meta;
@@ -134,7 +163,8 @@ function showHeroSelect(start = { act: 1, world: 'haupt' }) {
   const ziel = start.world === 'haupt' ? `Akt ${start.act}: ${ACTS[start.act].name}` : `${WORLDS[start.world].icon} ${WORLDS[start.world].name}`;
   const heroes = Object.entries(HEROES).map(([id, h]) => {
     const counts = {};
-    for (const c of h.deck) counts[c] = (counts[c] ?? 0) + 1;
+    const startdeck = start.world !== 'haupt' ? WORLDS[start.world].startdeck : null;
+    for (const c of startdeck ?? h.deck) counts[c] = (counts[c] ?? 0) + 1;
     const deck = Object.entries(counts).map(([c, n]) => `${n}× ${esc(CARDS[c].name)}`).join(', ');
     if (h.advanced && !game.meta.advanced) {
       return `<div class="hero-pick locked"><div class="hero-pick-fig">${heroSprite(id)}</div><b>${esc(h.name)}</b>
@@ -170,7 +200,7 @@ function showHeroSelect(start = { act: 1, world: 'haupt' }) {
     newRun(b.dataset.hero, { seedCode, stufe, ...start });
     showMap();
   }));
-  app().querySelector('.back').addEventListener('click', showWorldMap);
+  app().querySelector('.back').addEventListener('click', LINK_WELT ? showTitle : showWorldMap);
 }
 
 // ---------- Weltkarte: Hauptpfad und Nebenwelten ----------
@@ -188,7 +218,7 @@ function showWorldMap() {
     orte[id] = { titel: a.name, kurz: a.name.replace(/^(Die|Der|Das) /, ''), nr: num, text: a.thema, zeichen: num,
       sperre: a.bald ? 'kommt bald' : `🔒 öffnet sich nach Akt ${num - 1}`, start: () => showHeroSelect({ act: num, world: 'haupt' }) };
   });
-  Object.entries(WORLDS).forEach(([id, w]) => {
+  Object.entries(WORLDS).filter(([, w]) => !w.nurLink).forEach(([id, w]) => {
     const open = m.actsDone.includes(w.nach);
     status[id] = m.worldsDone.includes(id) ? 'done' : open ? 'open' : 'locked';
     orte[id] = { titel: w.name, kurz: w.name.replace(/^(Die|Der|Das) /, ''), text: w.text, zeichen: w.icon, frei: true,
@@ -372,7 +402,7 @@ function runOver(won) {
     ${runReview(run, won)}
     <div class="menu"><button class="btn big" data-a="talents">Zum Talentbaum</button><button class="btn secondary" data-a="new">Neuer Run</button></div></div>`;
   app().querySelector('[data-a="talents"]').addEventListener('click', showTalents);
-  app().querySelector('[data-a="new"]').addEventListener('click', showWorldMap);
+  app().querySelector('[data-a="new"]').addEventListener('click', neuerRun);
 }
 
 /** Rückblick wie bei Hades: Was war dein bester Zauber, was sagt der Meister dazu? */
@@ -478,7 +508,14 @@ function showTalents() {
 
 // ---------- Start ----------
 async function boot() {
+  if (LINK_WELT) setSaveSlot(LINK_WELT);
   load();
+  if (LINK_WELT) {
+    // Übungslink: alle Konzepte und Figuren frei, damit nur das Thema der Welt zählt
+    for (const k of Object.keys(CONCEPTS)) if (!game.meta.concepts.includes(k)) game.meta.concepts.push(k);
+    game.meta.advanced = true;
+    save();
+  }
   app().innerHTML = '<div class="title-screen"><p class="sub">Lade den Python-Interpreter …</p></div>';
   try {
     await loadNatter();

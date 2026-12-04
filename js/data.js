@@ -1164,3 +1164,194 @@ Object.assign(ACTS[4], {
   intro: 'In der Klassenfestung ist alles ein Objekt. Eine Klasse ist ein Bauplan, __init__ legt fest, was sich jedes Objekt merkt (self.…), und Methoden sind seine Fähigkeiten. Manche Gegner bauen mit einer Methode sogar neue Gegner!',
   geschenk: ['schildobjekt', 'methodenstoss'], konzept: 'oop',
 });
+
+// =====================================================================
+// FREIE WELT: Das Wegelabyrinth (Backtracking)
+// Nur über den Direktlink index.html?welt=labyrinth erreichbar (eigener Spielstand, nicht auf der Weltkarte).
+// Fast aller Code hier sucht Wege nach dem Muster prüfen → setzen (append) → weiter (Rekursion) → zurücknehmen (pop).
+// Die Wege stehen in einem Dictionary: wege[ort] ist die Liste der Orte, die von dort weiterführen.
+// =====================================================================
+CONCEPTS.backtracking = { name: 'Backtracking', act: 3, price: 0 };
+CARD_SETS.backtracking = { name: 'Backtracking', icon: '🧭', act: 3, text: 'Wege ausprobieren: prüfen, hingehen (append), weitergehen, zurückgehen (pop).' };
+
+const LAB_WEGE = 'wege = {"Tor": ["Gang", "Saal"], "Gang": ["Gruft"], "Saal": [], "Gruft": []}';
+const LAB_KRAFT = (saal) => `kraft = {"Tor": 0, "Gang": 3, "Saal": ${saal}, "Gruft": 4}`;
+const SUCHE = (grenze) => [
+  'def suche(ort, summe):',
+  '    summe = summe + kraft[ort]',
+  `    if summe > ${grenze}:`,
+  '        return',
+  '    weg.append(ort)',
+  '    if wege[ort] == []:',
+  '        treffer.append(summe)',
+  '    for nach in wege[ort]:',
+  '        suche(nach, summe)',
+  '    weg.pop()',
+];
+const WEGSUCHER = (saal) => [LAB_WEGE, LAB_KRAFT(saal), 'weg = []', 'treffer = []', ...SUCHE(8), 'suche("Tor", 0)', 'ziel_leben -= sum(treffer)'].join('\n');
+
+const UMKEHR_WEGE = 'wege = {"Tor": ["Gang", "Saal"], "Gang": ["Gruft", "Keller"], "Saal": [], "Gruft": [], "Keller": []}\nkraft = {"Tor": 0, "Gang": 6, "Saal": 4, "Gruft": 1, "Keller": 2}\ntreffer = []';
+const BESTE = (faktor) => [LAB_WEGE, LAB_KRAFT(4),
+  'def beste(ort, summe):',
+  '    summe = summe + kraft[ort]',
+  '    if summe > 9:',
+  '        return 0',
+  '    if wege[ort] == []:',
+  '        return summe',
+  '    gross = 0',
+  '    for nach in wege[ort]:',
+  '        wert = beste(nach, summe)',
+  '        if wert > gross:',
+  '            gross = wert',
+  '    return gross',
+  `ziel_leben -= ${faktor} * beste("Tor", 0)`].join('\n');
+const FLUCHT = (faktor) => ['wege = {"Tor": ["Gang", "Saal"], "Gang": ["Gruft"], "Saal": ["Ausgang"], "Gruft": [], "Ausgang": []}',
+  'weg = []',
+  'def flucht(ort):',
+  '    weg.append(ort)',
+  '    if ort == "Ausgang":',
+  '        return True',
+  '    for nach in wege[ort]:',
+  '        if flucht(nach):',
+  '            return True',
+  '    weg.pop()',
+  '    return False',
+  'flucht("Tor")',
+  `block += ${faktor} * len(weg)`].join('\n');
+const RUECKZUG = (faktor) => [LAB_WEGE, 'weg = []', 'zurueck = []',
+  'def gehe(ort):',
+  '    weg.append(ort)',
+  '    for nach in wege[ort]:',
+  '        gehe(nach)',
+  '    weg.pop()',
+  '    zurueck.append(ort)',
+  'gehe("Tor")',
+  `block += ${faktor} * len(zurueck)`].join('\n');
+const UMKEHR_SPAET = UMKEHR_WEGE + '\ndef suche(ort, summe):\n    summe = summe + kraft[ort]\n    if wege[ort] == [] and summe <= 5:\n        treffer.append(summe)\n    for nach in wege[ort]:\n        suche(nach, summe)\nsuche("Tor", 0)\nziel_leben -= 2 * sum(treffer)';
+const UMKEHR_FRUEH = UMKEHR_WEGE + '\ndef suche(ort, summe):\n    summe = summe + kraft[ort]\n    if summe > 5:\n        return\n    if wege[ort] == []:\n        treffer.append(summe)\n    for nach in wege[ort]:\n        suche(nach, summe)\nsuche("Tor", 0)\nziel_leben -= 2 * sum(treffer)';
+
+Object.assign(CARDS, {
+  wegsucher: { set: 'backtracking', act: 3, name: 'Wegsucher', cost: 1, concept: 'backtracking', type: 'angriff', target: true,
+    code: WEGSUCHER(4),
+    text: 'Probiert jeden Weg ab dem Tor. Wird es mehr als 8 Kraft, geht er zurück. Jeder Weg bis zu einem Ende trifft mit seiner Summe: 7 + 4 = 11.',
+    up: { code: WEGSUCHER(5), text: 'Der Saal gibt 5 Kraft: 7 + 5 = 12 Schaden.' } },
+  rueckzug: { set: 'backtracking', act: 3, name: 'Rückzug', cost: 1, concept: 'backtracking', type: 'skill',
+    code: RUECKZUG(2),
+    text: 'Geht alle Orte ab und nimmt jeden wieder aus weg heraus. Jedes Zurückgehen gibt 2 Block: 4 Orte, 8 Block.',
+    up: { code: RUECKZUG(3), text: '3 Block für jedes Zurückgehen: 12 Block.' } },
+  umkehr: { set: 'backtracking', act: 3, name: 'Späte Umkehr', cost: 1, concept: 'backtracking', type: 'angriff', target: true,
+    code: UMKEHR_SPAET,
+    text: 'Prüft erst am Ende eines Wegs, ob die Kraft reicht, und läuft deshalb auch hinter den zu teuren Gang. Doppelte Summe: 8 Schaden. Achte auf ⏱!',
+    up: { name: 'Frühe Umkehr', code: UMKEHR_FRUEH,
+      text: 'Prüft sofort und kehrt am Gang um: gleicher Schaden, viel weniger Rechenschritte ⏱.' } },
+  bestetour: { set: 'backtracking', act: 3, name: 'Beste Tour', cost: 2, concept: 'backtracking', type: 'angriff', target: true,
+    code: BESTE(2),
+    text: 'Sucht die stärkste Tour mit höchstens 9 Kraft (Tor → Gang → Gruft = 7) und trifft doppelt: 14 Schaden.',
+    up: { code: BESTE(3), text: 'Dreifach: 21 Schaden.' } },
+  fluchtweg: { set: 'backtracking', act: 3, name: 'Fluchtweg', cost: 0, concept: 'backtracking', type: 'skill',
+    code: FLUCHT(2),
+    text: 'Sucht den Weg zum Ausgang und hört beim ersten Treffer auf (True). Was dann noch in weg steht, ist der Weg: 3 Orte, 6 Block.',
+    up: { code: FLUCHT(3), text: '3 Block pro Ort auf dem Fluchtweg: 9 Block.' } },
+});
+
+Object.assign(ENEMIES, {
+  irrlicht: { name: 'Irrlicht', hp: 28,
+    code: 'wege = {"A": ["B", "C"], "B": [], "C": ["D"], "D": []}\nkraft = {"A": 1, "B": 3, "C": 2, "D": 2}\ntreffer = []\ndef irr(ort, summe):\n    summe = summe + kraft[ort]\n    if summe > 6:\n        return\n    if wege[ort] == []:\n        treffer.append(summe)\n    for nach in wege[ort]:\n        irr(nach, summe)\nirr("A", 0)\nleben -= sum(treffer)' },
+  pfadspinne: { name: 'Pfadspinne', hp: 34,
+    code: 'wege = {"N": ["O", "S"], "O": ["W"], "S": [], "W": []}\nweg = []\nlaengen = []\ndef spinne(ort):\n    weg.append(ort)\n    laengen.append(len(weg))\n    for nach in wege[ort]:\n        spinne(nach)\n    weg.pop()\nspinne("N")\nleben -= 3 * max(laengen)' },
+  labwaechter: { name: 'Labyrinthwächter', hp: 44, mem: { runde: 0 },
+    code: 'wege = {"A": ["B", "C"], "B": ["D"], "C": [], "D": []}\nkraft = {"A": 0, "B": 4, "C": 6, "D": 3}\nrunde += 1\ndef angriff(ort, summe):\n    summe = summe + kraft[ort]\n    if summe > 4 + runde:\n        return 0\n    gross = summe\n    for nach in wege[ort]:\n        wert = angriff(nach, summe)\n        if wert > gross:\n            gross = wert\n    return gross\nleben -= angriff("A", 0)' },
+  minotaurus: { name: 'Der Minotaurus', hp: 85, elite: true, mem: { weg: [] },
+    code: '# Er vergisst zurückzugehen: Sein weg wird jede Runde länger!\nwege = {"Eingang": ["Links", "Rechts"], "Links": [], "Rechts": []}\ndef renne(ort):\n    weg.append(ort)\n    for nach in wege[ort]:\n        renne(nach)\nrenne("Eingang")\nleben -= len(weg) + 2' },
+  labkoenigin: { name: 'Die Labyrinthkönigin', hp: 170, boss: true, mem: { runde: 0 },
+    code: 'wege = {"Thron": ["Ost", "West"], "Ost": ["Gruft"], "West": [], "Gruft": []}\nkraft = {"Thron": 0, "Ost": 4, "West": 5, "Gruft": 4}\ntreffer = []\nrunde += 1\ndef jagd(ort, summe):\n    summe = summe + kraft[ort]\n    if summe > 4 + 2 * runde:\n        return\n    if wege[ort] == []:\n        treffer.append(summe)\n    for nach in wege[ort]:\n        jagd(nach, summe)\njagd("Thron", 0)\nif runde % 3 == 0:\n    mein_leben += sum(treffer)\nelse:\n    leben -= sum(treffer) + 3' },
+});
+Object.assign(ENCOUNTERS, {
+  irrlicht: ['irrlicht'],
+  spinne: ['pfadspinne'],
+  labwaechter: ['labwaechter'],
+  irrlicht_spinne: ['irrlicht', 'pfadspinne'],
+  waechter_irrlicht: ['labwaechter', 'irrlicht'],
+  minotaurus: ['minotaurus'],
+  labboss: ['labkoenigin'],
+});
+
+const SPURENLESER = (mitPop) => [LAB_WEGE, 'weg = []', 'treffer = []',
+  'def lies(ort):',
+  '    weg.append(ort)',
+  '    if wege[ort] == []:',
+  '        treffer.append(len(weg))',
+  '    for nach in wege[ort]:',
+  '        lies(nach)',
+  ...(mitPop ? ['    weg.pop()'] : []),
+  'lies("Tor")',
+  'ziel_leben -= 2 * sum(treffer)'].join('\n');
+Object.assign(BUGS, {
+  vergessener_rueckweg: { name: 'Vergessener Rückweg', cost: 2, concept: 'backtracking', type: 'angriff', bug: true, target: true,
+    code: SPURENLESER(false),
+    text: 'Bug: Der Weg wird nie zurückgenommen. Beim Saal steht noch die Gruft in weg – gezählt wird ein Weg, den es gar nicht gibt. Teuer: 2 Energie.',
+    ziel: 'Bei jedem Ende eines Wegs soll die Länge dieses Wegs gezählt werden (Tor → Gang → Gruft: 3, Tor → Saal: 2). Die Karte zieht das Doppelte der Summe ab, und am Ende muss weg wieder leer sein.',
+    loesung: SPURENLESER(true),
+    pruefe: ['ziel_leben', 'weg'],
+    tests: [{ ziel_leben: 30 }, { ziel_leben: 12 }],
+    hinweise: ['Schau dir weg an, nachdem die Gruft fertig ist: Was steht noch drin, wenn es danach zum Saal geht?', 'Wer an einem Ort fertig ist, muss ihn wieder aus weg herausnehmen, bevor es zurückgeht.', 'Füge am Ende der Funktion, auf Höhe des for, die Zeile weg.pop() ein.'],
+    repariert: { name: 'Spurenleser', cost: 1, text: 'Repariert: zählt die Länge jedes Wegs richtig (3 + 2) und trifft doppelt: 10 Schaden.' } },
+});
+BUG_BY_NAME['Vergessener Rückweg'] = 'vergessener_rueckweg';
+
+Object.assign(FORGES, {
+  touren_legen: {
+    titel: 'Alle Touren', stufe: 'leicht', modus: 'parsons', konzepte: ['backtracking'],
+    auftrag: 'Die Funktion suche soll ab dem Tor jeden Weg ausprobieren. Wird die Summe größer als 8, geht sie sofort zurück. Jeder Weg bis zu einem Ende kommt mit seiner Summe in treffer. Danach ist weg wieder leer. Die Karte zieht sum(treffer) ab. Ordne: prüfen → setzen → weiter → zurücknehmen.',
+    zeilen: [LAB_WEGE, LAB_KRAFT(4), 'weg = []', 'treffer = []', ...SUCHE(8), 'suche("Tor", 0)', 'ziel_leben -= sum(treffer)'],
+    falsch: ['    weg.append(summe)', '        weg.pop()'],
+    pruefe: ['ziel_leben', 'weg'],
+    tests: [{ ziel_leben: 30 }, { ziel_leben: 15 }],
+    hinweise: ['Erst die Daten (wege, kraft, weg, treffer), dann die Funktion, ganz unten der Aufruf.', 'In der Funktion: Kraft dazurechnen, prüfen (zu viel → return), Ort in weg setzen, am Ende treffer füllen, weitergehen, zuletzt weg.pop().', 'weg.pop() gehört an das Ende der Funktion auf die Höhe von for, nicht in die Schleife.'],
+    karte: { name: 'Tourensucher', cost: 1, type: 'angriff', target: true, text: 'Deine geschmiedete Karte: alle Touren bis 8 Kraft treffen (7 + 4 = 11).' },
+  },
+  beste_tour: {
+    titel: 'Die beste Tour', stufe: 'schwer', modus: 'frei', konzepte: ['backtracking', 'for', 'if'], maxZeilen: 14,
+    auftrag: 'Schreibe die rekursive Funktion beste(ort, summe). Sie gibt die größte Summe zurück, mit der man von ort aus ein Ende erreicht, ohne mehr als 9 Kraft zu brauchen (zu viel: 0). Die Karte zieht das Doppelte von beste("Tor", 0) ab.',
+    vorlage: LAB_WEGE + '\n' + LAB_KRAFT(4) + '\n\ndef beste(ort, summe):\n    # prüfen, Ende erkennen, alle Wege probieren, das Beste zurückgeben\n    return 0\n\nziel_leben -= 2 * beste("Tor", 0)\n',
+    loesung: BESTE(2),
+    zeilen: BESTE(2).split('\n'),
+    falsch: ['    return wert', '        return 0'],
+    pruefe: ['ziel_leben'],
+    tests: [{ ziel_leben: 40 }, { ziel_leben: 20 }],
+    hinweise: ['Rechne die Kraft des Orts dazu. Ist es zu viel, gib 0 zurück. Ist der Ort ein Ende (keine weiteren Wege), gib summe zurück.', 'Sonst: Probiere jeden Weg mit beste(nach, summe) und merke dir in einer Variable den größten Wert.', 'gross = 0, dann for nach in wege[ort]: wert = beste(nach, summe), if wert > gross: gross = wert – und zum Schluss return gross.'],
+    karte: { name: 'Beste Tour', cost: 2, type: 'angriff', target: true, text: 'Deine geschmiedete Karte: die stärkste Tour bis 9 Kraft (7), doppelt: 14 Schaden.' },
+  },
+});
+Object.assign(FORGE_LEVEL, { touren_legen: 'leicht', beste_tour: 'schwer' });
+
+Object.assign(RIDDLES, {
+  weg_leer: { concept: 'backtracking', var: 'x',
+    code: 'wege = {"A": ["B", "C"], "B": [], "C": []}\nweg = []\ndef geh(ort):\n    weg.append(ort)\n    for nach in wege[ort]:\n        geh(nach)\n    weg.pop()\ngeh("A")\nx = len(weg)',
+    erklaerung: 'Jeder Ort, der mit append in weg kommt, wird am Ende seines Aufrufs mit pop wieder herausgenommen. Am Schluss ist weg leer: 0.' },
+  ohne_pop: { concept: 'backtracking', var: 'x',
+    code: 'wege = {"A": ["B", "C"], "B": [], "C": []}\nweg = []\ndef geh(ort):\n    weg.append(ort)\n    for nach in wege[ort]:\n        geh(nach)\ngeh("A")\nx = len(weg)',
+    erklaerung: 'Ohne pop wird nie zurückgenommen: A, B und C bleiben alle in weg stehen, also 3 – obwohl B und C gar nicht auf einem gemeinsamen Weg liegen.' },
+  touren_zaehlen: { concept: 'backtracking', var: 'x',
+    code: 'wege = {"A": ["B", "C"], "B": ["D"], "C": [], "D": []}\nkraft = {"A": 0, "B": 4, "C": 3, "D": 4}\ntreffer = []\ndef suche(ort, summe):\n    summe = summe + kraft[ort]\n    if summe > 6:\n        return\n    if wege[ort] == []:\n        treffer.append(summe)\n    for nach in wege[ort]:\n        suche(nach, summe)\nsuche("A", 0)\nx = len(treffer)',
+    erklaerung: 'A → B kostet 4, weiter zu D wären 8: zu viel, also zurück. A → C kostet 3 und ist ein Ende. Nur eine Tour passt: 1.' },
+  erster_weg: { concept: 'backtracking', var: 'x',
+    code: 'wege = {"A": ["B", "C"], "B": ["D"], "C": ["Z"], "D": [], "Z": []}\nweg = []\ndef finde(ort):\n    weg.append(ort)\n    if ort == "Z":\n        return True\n    for nach in wege[ort]:\n        if finde(nach):\n            return True\n    weg.pop()\n    return False\nfinde("A")\nx = len(weg)',
+    erklaerung: 'Erst A → B → D: Sackgasse, D und B werden wieder herausgenommen. Dann A → C → Z: gefunden, die Suche hört auf. In weg steht A, C, Z: 3.' },
+});
+
+const LAB_PLAN = [
+  { typ: 'kampf', pool: ['irrlicht', 'spinne'] },
+  { zufall: { kampf: 2, raetsel: 2 }, pool: ['irrlicht', 'spinne', 'labwaechter'] },
+  { zufall: { schmiede: 2, kampf: 1 }, pool: ['spinne', 'labwaechter'], forges: ['touren_legen'] },
+  { zufall: { debug: 2, kampf: 1, rast: 1 }, pool: ['irrlicht_spinne', 'labwaechter'] },
+  { zufall: { kampf: 2, elite: 1, raetsel: 1 }, pool: ['irrlicht_spinne', 'waechter_irrlicht'], elite: 'minotaurus' },
+  { zufall: { schmiede: 2, haendler: 1, raetsel: 1 }, forges: ['beste_tour'] },
+  { zufall: { kampf: 2, elite: 1 }, pool: ['waechter_irrlicht', 'irrlicht_spinne'], elite: 'minotaurus' },
+  { typ: 'rast' },
+];
+WORLDS.labyrinth = { name: 'Das Wegelabyrinth', icon: '🧭', nach: 3, level: 3, set: 'backtracking', plan: LAB_PLAN, boss: 'labboss',
+  nurLink: true, nurSet: true, zeit: 100, tempo: 0.5, bug: 'vergessener_rueckweg', raetselKonzept: 'backtracking',
+  startdeck: ['funke', 'funke', 'schutz', 'schutz', 'wegsucher', 'wegsucher', 'rueckzug', 'fluchtweg', 'umkehr'],
+  text: 'Alles hier sucht Wege: prüfen, hingehen, weitergehen, zurückgehen. Deine Karten, die Gegner, die Schmiede und die Rätsel – überall steckt Backtracking.',
+  intro: 'Im Wegelabyrinth probiert jeder Zauber Wege aus: Er prüft, ob es noch passt, setzt den Ort in weg (append), geht weiter (Rekursion) und nimmt ihn beim Zurückgehen wieder heraus (pop). Sieh in der Variablentafel zu, wie weg wächst und schrumpft. Jeder Zug hat 100 Rechenschritte ⏱ – wer früh prüft, spart Zeit.' };

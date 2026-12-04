@@ -12,7 +12,8 @@ const lese = () => game.meta.settings.lesehilfe;
 export function cardPool() {
   // Nur Karten, deren Konzept gelernt ist und zum aktuellen Akt passt (Kristall-Karten erst ab Akt 2)
   const act = game.run?.act ?? 1;
-  return Object.keys(CARDS).filter((id) => conceptUnlocked(CARDS[id].concept) && (CARDS[id].act ?? CONCEPTS[CARDS[id].concept]?.act ?? 1) <= act
+  const welt = game.run?.world && game.run.world !== 'haupt' ? WORLDS[game.run.world] : null;
+  return Object.keys(CARDS).filter((id) => conceptUnlocked(CARDS[id].concept) && (!welt?.nurSet || CARDS[id].set === welt.set) && (CARDS[id].act ?? CONCEPTS[CARDS[id].concept]?.act ?? 1) <= act
     && (!CARDS[id].build || !BUILDS[CARDS[id].build]?.advanced || game.meta.advanced)
     && id !== 'funke' && id !== 'schutz');
 }
@@ -270,7 +271,7 @@ function finishForge(key, f, st, code, done) {
 export function debugRoom(done) {
   const run = game.run;
   let card = run.deck.find((c) => BUGS[c.id]);
-  const bugId = (run.act ?? 1) >= 4 ? 'vergessenes_self' : (run.act ?? 1) >= 3 ? 'ohne_abbruch' : 'zaunpfahl';
+  const bugId = run.world && run.world !== 'haupt' && WORLDS[run.world].bug ? WORLDS[run.world].bug : (run.act ?? 1) >= 4 ? 'vergessenes_self' : (run.act ?? 1) >= 3 ? 'ohne_abbruch' : 'zaunpfahl';
   let intro = '';
   if (!card) {
     card = makeCard(bugId);
