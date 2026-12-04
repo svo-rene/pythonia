@@ -28,7 +28,11 @@ export function codeView(code, { active = null, error = null, small = false } = 
   return `<pre class="code${small ? ' small' : ''}">${lines.map((l, i) => {
     const n = i + 1;
     const cls = n === error ? ' err' : n === active ? ' active' : '';
-    return `<span class="ln${cls}"><i>${n}</i>${hl(l) || ' '}</span>`;
+    // Bricht eine Zeile um, läuft der Rest unter ihrem eigenen Code weiter (Einrückung + 2), nicht ganz links
+    const ind = l.length - l.trimStart().length + 2;
+    // Einrückung als eigener, nicht umbrechbarer Block: sonst bricht der Browser direkt nach den Leerzeichen um
+    const lead = l.slice(0, ind - 2);
+    return `<span class="ln${cls}"><i>${n}</i><span class="lc" style="--lead:${ind - 2}">${lead ? `<span class="ind">${lead}</span>` : ''}${hl(l.slice(lead.length)) || ' '}</span></span>`;
   }).join('')}</pre>`;
 }
 

@@ -2,7 +2,7 @@
 import { ENEMIES, ENCOUNTERS, BUGS, BUG_BY_NAME, HEROES, RELICS, RULES, ZEIT_PRO_ZUG, WORLDS } from './data.js';
 import { relicCode, showRelics, unlockAchievement } from './relics.js';
 import { explainCode } from './explain.js';
-import { tutorialSeen, tutorialCombat, tutorialAct2, tutorialBuilds, tutorialAct3, tutorialAct4 } from './tutorial.js';
+import { tutorialSeen, tutorialCombat, tutorialAct2, tutorialBuilds, tutorialAct3, tutorialAct4, tutorialLabyrinth, tutorialLabBoss } from './tutorial.js';
 import { heroSprite, enemySprite } from './sprites.js';
 import { cardFx, enemyFx } from './fx.js';
 import { game, save, shuffle, rng, cardDef, hasTalent, hasSkill, makeCard } from './state.js';
@@ -13,6 +13,8 @@ let C = null;          // laufender Kampf
 let onEnd = null;      // Rückruf: ({ won }) => …
 
 const HIDE_VARS = ['max_leben'];
+// Welten ohne Kristall-Liste (Wegelabyrinth): kristalle und begleiter nicht anzeigen
+const hideVars = () => (weltDef()?.ohneKristalle ? [...HIDE_VARS, 'kristalle', 'begleiter'] : HIDE_VARS);
 const STATUS_KEYS = ['wunden', 'begleiter', 'dornen', 'kombo', 'ziel_brand', 'ziel_schwach', 'ziel_verwundbar', 'ziel_frost', 'gegner_brand', 'gegner_schwach', 'gegner_frost'];
 
 export function startCombat(encId, kind, done) {
@@ -54,14 +56,19 @@ export function startCombat(encId, kind, done) {
   if (hasSkill('kraftreserve')) C.staerke += 1;
   if (hasTalent('frost1')) C.block += 4;
   // Einführung: die gezeigten Karten sicher auf die Starthand legen (gezogen wird von hinten)
-  const tutCards = !tutorialSeen('kampf') ? ['funke', 'schutz'] : (run.act ?? 1) >= 2 && !tutorialSeen('akt2') ? ['kristall'] : [];
+  const lab = run.world === 'labyrinth';
+  const tutCards = lab ? (!tutorialSeen('kampf') || !tutorialSeen('labyrinth') ? ['wegsucher'] : []) : !tutorialSeen('kampf') ? ['funke', 'schutz'] : (run.act ?? 1) >= 2 && !tutorialSeen('akt2') ? ['kristall'] : [];
   for (const id of tutCards) {
     const i = C.draw.findIndex((u) => cardByUid(u)?.id === id);
     if (i >= 0) C.draw.push(...C.draw.splice(i, 1));
   }
   runRelics('kampf_start');
   startTurn();
-  if (!tutorialSeen('kampf')) setTimeout(tutorialCombat, 400);
+  if (lab) {
+    // Übungswelt: eigene Einführung, die Akt-Einführungen der Hauptwelt passen hier nicht
+    if (!tutorialSeen('kampf') || !tutorialSeen('labyrinth')) setTimeout(tutorialLabyrinth, 400);
+    else if (C.enemies.some((e) => e.boss) && !tutorialSeen('labboss')) setTimeout(tutorialLabBoss, 400);
+  } else if (!tutorialSeen('kampf')) setTimeout(tutorialCombat, 400);
   else if ((run.act ?? 1) >= 4 && !tutorialSeen('akt4')) setTimeout(tutorialAct4, 400);
   else if ((run.act ?? 1) >= 3 && !tutorialSeen('akt3')) setTimeout(tutorialAct3, 400);
   else if ((run.act ?? 1) >= 2 && !tutorialSeen('akt2')) setTimeout(tutorialAct2, 400);
@@ -145,6 +152,7 @@ function allDead() {
   return alive().length === 0;
 }   // Spielweisen (nach dem ersten Sieg über Akt 1)
 // Welten mit langen Suchen (Wegelabyrinth) spielen die Schritte schneller ab (tempo < 1)
+const weltDef = () => (game.run?.world && game.run.world !== 'haupt' ? WORLDS[game.run.world] : null);
 const weltTempo = () => (game.run?.world && game.run.world !== 'haupt' ? WORLDS[game.run.world].tempo ?? 1 : 1);
 const speed = () => ({ schnell: 0.35, turbo: 0.02 }[game.meta.settings.tempo] ?? 1) * weltTempo();   // turbo: nur für den Testbot
 
@@ -722,10 +730,12 @@ function render() {
       + (e.st.schwach ? `<span class="stat schwach" title="Schwach: macht 25 % weniger Schaden (noch ${e.st.schwach} Züge)">💧 ${e.st.schwach}</span>` : '')
       + (e.st.frost ? `<span class="stat frost" title="Frost: ab 5 erstarrt der Gegner und setzt einen Zug aus">❄ ${e.st.frost}/5</span>` : '')
       + (e.st.verwundbar ? `<span class="stat verwundbar" title="Verwundbar: nimmt 50 % mehr Schaden (noch ${e.st.verwundbar} Züge)">🎯 ${e.st.verwundbar}</span>` : '');
+    // Welt mit verdecktem Boss: dessen Absicht steht nur im Code, auch mit Lesehilfe
+    const zeige = lese && !(e.boss && weltDef()?.bossVerdeckt);
     return `<div class="fighter foe ${targeted ? 'targeted' : ''} ${dead ? 'dead' : ''} ${acting ? 'acting' : ''} ${e.boss ? 'boss' : ''} ${hit.cls}" data-target="${i}">
       <div class="over">
         ${dead ? '' : `<div class="intent">
-          <div class="intent-label">Absicht${lese && e.intent ? ` · <span class="intent-sum">${esc(e.intent.summary)}</span>` : ''}<button class="ex-btn" data-explain="${i}" title="Code erklären">❓</button></div>
+          <div class="intent-label">Absicht${zeige && e.intent ? ` · <span class="intent-sum">${esc(e.intent.summary)}</span>` : ''}<button class="ex-btn" data-explain="${i}" title="Code erklären">❓</button></div>
           ${codeView(e.code, { small: true, active: acting ? v.line : null })}</div>`}
         <div class="bar"><div class="fill hp" style="width:${(100 * hp) / e.maxHp}%"></div><span>${hp} / ${e.maxHp}</span></div>
         ${mem ? `<div class="badges">${mem}</div>` : ''}
@@ -770,7 +780,7 @@ function render() {
             <div class="bar"><div class="fill php" style="width:${(100 * playerHp) / run.maxHp}%"></div><span>${playerHp} / ${run.maxHp}</span></div>
           </div>
           ${C.begleiter.length ? `<div class="kristalle begleiter-row" title="Deine Liste begleiter: greifen am Ende deines Zugs an"><code>begleiter</code>${C.begleiter.map((b, i) => `<span class="kr bg"><b>🐺${b}</b><small>[${i}]</small></span>`).join('')}</div>` : ''}
-          ${run.act >= 2 ? `<div class="kristalle" title="Deine Liste kristalle"><code>kristalle</code>${C.kristalle.map((k, i) => `<span class="kr"><b>${k}</b><small>[${i}]</small></span>`).join('') || '<span class="kr-empty">= [ ]</span>'}</div>` : ''}
+          ${run.act >= 2 && !weltDef()?.ohneKristalle ? `<div class="kristalle" title="Deine Liste kristalle"><code>kristalle</code>${C.kristalle.map((k, i) => `<span class="kr"><b>${k}</b><small>[${i}]</small></span>`).join('') || '<span class="kr-empty">= [ ]</span>'}</div>` : ''}
         </div>
         <div class="fig" style="${bob()}">${heroSprite(run.hero)}${pHit.pop}</div>
         <div class="fname">${esc(heroName)}</div>
@@ -836,8 +846,8 @@ function sidePanels(v) {
     return {
       left: `<div class="run-panel"><div class="panel-title">Zauber: ${esc(v.name)}</div>
         ${codeView(v.code, { small: true, active: v.line, error: v.errorLine })}
-        <div class="panel-title">Deine Werte</div>${varsView(l, v.prev ? pl : null, HIDE_VARS)}</div>`,
-      right: `<div class="run-panel"><div class="panel-title">Gegner-Werte</div>${varsView(r, v.prev ? pr : null, HIDE_VARS)}</div>`,
+        <div class="panel-title">Deine Werte</div>${varsView(l, v.prev ? pl : null, hideVars())}</div>`,
+      right: `<div class="run-panel"><div class="panel-title">Gegner-Werte</div>${varsView(r, v.prev ? pr : null, hideVars())}</div>`,
     };
   }
   if (v?.kind === 'enemy') {
@@ -845,8 +855,8 @@ function sidePanels(v) {
     const [l, r] = splitVars(v.vars, foeSide);
     const [pl, pr] = splitVars(v.prev, foeSide);
     return {
-      left: `<div class="run-panel"><div class="panel-title">Deine Werte</div>${varsView(l, v.prev ? pl : null, HIDE_VARS)}</div>`,
-      right: `<div class="run-panel"><div class="panel-title">${esc(v.name)} rechnet</div>${varsView(r, v.prev ? pr : null, HIDE_VARS)}</div>`,
+      left: `<div class="run-panel"><div class="panel-title">Deine Werte</div>${varsView(l, v.prev ? pl : null, hideVars())}</div>`,
+      right: `<div class="run-panel"><div class="panel-title">${esc(v.name)} rechnet</div>${varsView(r, v.prev ? pr : null, hideVars())}</div>`,
     };
   }
   // In der Ruhe-Ansicht nur Statuswerte zeigen, die gerade etwas bedeuten (nicht 0)
@@ -859,8 +869,8 @@ function sidePanels(v) {
   const [l, r] = splitVars(idle, isFoeKey);
   const t = C.enemies[C.target];
   return {
-    left: `<div class="run-panel"><div class="panel-title">Deine Werte</div>${varsView(l, null, HIDE_VARS)}</div>`,
-    right: `<div class="run-panel"><div class="panel-title">Gegner-Werte</div>${varsView(r, null, HIDE_VARS)}
+    left: `<div class="run-panel"><div class="panel-title">Deine Werte</div>${varsView(l, null, hideVars())}</div>`,
+    right: `<div class="run-panel"><div class="panel-title">Gegner-Werte</div>${varsView(r, null, hideVars())}
       <p class="hint small">ziel = <b>${esc(t?.name ?? '–')}</b></p></div>`,
   };
 }
@@ -908,5 +918,5 @@ export function rerenderCombat() { if (C) render(); }
 
 /** Nur für Tests (tools/spielbot.js): Einblick in den laufenden Kampf. */
 export function _debugCombat() {
-  return { C, baseVars, cardDef, cardByUid, cardCost, metricFor, metricValue, withInput, inputRange, enemyDeltas, alive, estimateSteps };
+  return { C, baseVars, enemyVars, cardDef, cardByUid, cardCost, metricFor, metricValue, withInput, inputRange, enemyDeltas, alive, estimateSteps };
 }

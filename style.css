@@ -50,8 +50,10 @@ h2 small, .tag { font-size: 0.6em; font-weight: 500; color: var(--muted); backgr
 /* Code */
 pre.code { background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px; margin: 6px 0; padding: 6px 0; font: 13.5px/1.5 ui-monospace, "Cascadia Code", Consolas, monospace; overflow-x: auto; }
 pre.code.small { font-size: 11.5px; padding: 3px 0; margin: 4px 0; overflow-x: hidden; }
-pre.code.small .ln { white-space: pre-wrap; overflow-wrap: anywhere; padding-left: 2.4em; text-indent: -2.4em; }
-pre.code.small .ln i { width: 2em; padding-right: 0.4em; text-indent: 0; }
+pre.code.small .ln { display: flex; }
+pre.code.small .ln i { width: 2em; flex: none; padding-right: 0.4em; }
+pre.code .ln .ind { white-space: pre; }
+pre.code.small .ln .lc { flex: 1; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; --ind: calc(var(--lead) * var(--sp, 1ch) + 2ch); padding-left: var(--ind); text-indent: calc(-1 * var(--ind)); }
 pre.code .ln { display: block; padding: 0 10px 0 0; white-space: pre; }
 pre.code .ln i { display: inline-block; width: 2.2em; text-align: right; padding-right: 0.8em; color: #5d5380; font-style: normal; user-select: none; }
 pre.code .ln.active { background: rgba(255, 204, 77, 0.22); box-shadow: inset 3px 0 var(--accent); }
@@ -520,3 +522,13 @@ table.explain td { border-top: 1px solid var(--line); padding: 6px 8px; vertical
 .wk-info .wk-sperre { color: var(--text); }
 .wk-nr.gross { flex: none; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; font-weight: 900; font-size: 1.4em; }
 @media (max-width: 640px) { .wk-ort { padding: 1px 6px 1px 2px; gap: 3px; } .wk-ort .wk-nr { width: 1.5em; height: 1.5em; } .wk-info { flex-wrap: wrap; } }
+
+/* Übungswelt per Link (Wegelabyrinth): längere Programme, deshalb breitere Karten und Gegner */
+body.linkwelt #app { max-width: 1480px; }
+body.linkwelt .hand .card { flex-basis: 250px; }
+body.linkwelt .hand .card pre.code.small .ln i { display: none; }
+body.linkwelt .hand .card pre.code.small { font-size: 10.5px; --sp: 0.5ch; }
+body.linkwelt .hand .card pre.code.small .ind { letter-spacing: -0.5ch; }   /* Einrückung halb so breit */
+body.linkwelt .hand .card pre.code.small .ln { padding-left: 4px; }
+body.linkwelt .foe { width: 280px; }
+body.linkwelt .foe.boss { width: 330px; }

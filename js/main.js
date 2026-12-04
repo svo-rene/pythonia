@@ -74,7 +74,8 @@ function showLinkTitle() {
     <p class="act-intro">${esc(w.intro ?? w.text)}</p>
     <div class="menu">
       ${run ? '<button class="btn big" data-a="continue">Weiterspielen</button>' : ''}
-      <button class="btn big ${run ? 'secondary' : ''}" data-a="new">${w.icon} ${run ? 'Neu beginnen' : 'Betreten'}</button>
+      ${WORLDS.aufwaermen && LINK_WELT === 'labyrinth' ? `<button class="btn big ${run ? 'secondary' : ''}" data-a="warm">🔥 Erst aufwärmen <small>(2 kurze Übungskämpfe)</small></button>` : ''}
+      <button class="btn ${run || WORLDS.aufwaermen ? 'secondary' : 'big'}" data-a="new">${w.icon} ${run ? 'Neu beginnen (ohne Aufwärmen)' : 'Direkt ins Labyrinth'}</button>
       <button class="btn secondary" data-a="howto">So funktioniert's</button>
     </div>
     <p class="hint small">Versuche: ${game.meta.runs} · geschafft: ${game.meta.worldsDone.includes(LINK_WELT) ? 'ja ✔' : 'noch nicht'}</p></div>`;
@@ -82,6 +83,10 @@ function showLinkTitle() {
   app().querySelector('[data-a="new"]').addEventListener('click', () => {
     if (run && !confirm('Den laufenden Versuch abbrechen und neu beginnen?')) return;
     neuerRun();
+  });
+  app().querySelector('[data-a="warm"]')?.addEventListener('click', () => {
+    if (run && !confirm('Den laufenden Versuch abbrechen und neu beginnen?')) return;
+    showHeroSelect({ act: 1, world: 'aufwaermen' });
   });
   app().querySelector('[data-a="howto"]').addEventListener('click', showHowto);
 }
@@ -284,7 +289,8 @@ function showMap() {
   const legend = Object.entries(ROOM_INFO).map(([k, i]) => `<li><span class="mnode mini ${k}"><span>${i.icon}</span></span>${i.name}</li>`).join('');
   app().innerHTML = `<div class="map">
     <div class="map-head"><h2>${run.world && run.world !== 'haupt' ? `${WORLDS[run.world].icon} ${esc(WORLDS[run.world].name)}` : `Akt ${run.act ?? 1}: ${esc(ACTS[run.act ?? 1].name)}`}</h2>
-      <p class="hint">Wähle einen leuchtenden Raum. Du kannst nur den Linien nach oben folgen.</p></div>
+      <p class="hint">Wähle einen leuchtenden Raum. Du kannst nur den Linien nach oben folgen.</p>
+      ${run.world && WORLDS[run.world]?.weiter ? `<button class="btn secondary small skip-warm">Aufwärmen überspringen → ${WORLDS[WORLDS[run.world].weiter].icon} ${esc(WORLDS[WORLDS[run.world].weiter].name)}</button>` : ''}</div>
     <div class="map-wrap">
       <div class="cave" style="height:${height}px">
         <svg class="cave-walls" viewBox="0 0 100 100" preserveAspectRatio="none">
@@ -297,6 +303,7 @@ function showMap() {
       </div>
       <ul class="legend">${legend}</ul>
     </div></div>`;
+  app().querySelector('.skip-warm')?.addEventListener('click', () => weiterInWelt(WORLDS[run.world].weiter, 'Aufwärmen übersprungen'));
   app().querySelectorAll('.mnode.open').forEach((b) => b.addEventListener('click', () => {
     const id = b.dataset.node;
     run.pos = id;
@@ -312,6 +319,14 @@ function showMap() {
   if (!run.pos) tutorialMap();
 }
 
+/** Aus einer Vorwelt (Aufwärmen) mit derselben Figur in die eigentliche Welt wechseln. */
+function weiterInWelt(ziel, titel) {
+  const run = game.run;
+  newRun(run.hero, { seedCode: run.seedCode, stufe: run.stufe ?? 0, act: WORLDS[ziel].level, world: ziel });
+  const { el, close } = modal(`<h2>${titel}</h2><p>Jetzt geht es ins <b>${WORLDS[ziel].icon} ${esc(WORLDS[ziel].name)}</b>. ${esc(WORLDS[ziel].intro ?? WORLDS[ziel].text)}</p><button class="btn ok">Los geht’s</button>`);
+  el.querySelector('.ok').addEventListener('click', () => { close(); showMap(); });
+}
+
 function enterPendingOrMap() {
   const run = game.run;
   if (run.pending) enterRoom(run.map.nodes[run.pending]);
@@ -324,6 +339,7 @@ function roomDone() {
   save();
   if (run.pos === 'boss') {
     const m = game.meta;
+    if (run.world && run.world !== 'haupt' && WORLDS[run.world].weiter) { weiterInWelt(WORLDS[run.world].weiter, '🔥 Aufgewärmt!'); return; }
     if (run.world && run.world !== 'haupt') {
       if (!m.worldsDone.includes(run.world)) m.worldsDone.push(run.world);
       save();
@@ -347,6 +363,7 @@ function enterRoom(node) {
       topbar();
       if (!won) { runOver(false); return; }
       if (t === 'boss') { game.run.elitesWon += 0; roomDone(); return; }
+      if (worldDef(game.run).ohneBelohnung) { roomDone(); return; }
       rewardScreen(t, roomDone);
     });
   } else if (t === 'schmiede') forgeRoom(node.forge, roomDone);
@@ -508,12 +525,15 @@ function showTalents() {
 
 // ---------- Start ----------
 async function boot() {
-  if (LINK_WELT) setSaveSlot(LINK_WELT);
+  if (LINK_WELT) { setSaveSlot(LINK_WELT); document.body.classList.add('linkwelt'); }
   load();
   if (LINK_WELT) {
     // Übungslink: alle Konzepte und Figuren frei, damit nur das Thema der Welt zählt
     for (const k of Object.keys(CONCEPTS)) if (!game.meta.concepts.includes(k)) game.meta.concepts.push(k);
     game.meta.advanced = true;
+    // Die Akt-Einführungen der Hauptwelt passen hier nicht
+    game.meta.tut ??= {};
+    for (const k of ['akt2', 'akt3', 'akt4', 'builds']) game.meta.tut[k] = true;
     save();
   }
   app().innerHTML = '<div class="title-screen"><p class="sub">Lade den Python-Interpreter …</p></div>';
@@ -524,7 +544,7 @@ async function boot() {
     return;
   }
   showTitle();
-  if (game.meta.runs === 0) showHowto();
+  if (game.meta.runs === 0 && !LINK_WELT) showHowto();   // im Übungslink führen Aufwärmen und Einführung durchs Spiel
 }
 
 boot();

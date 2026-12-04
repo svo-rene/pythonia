@@ -43,6 +43,33 @@ function simulate(dbg, uid, value = null) {
   return { def, start, res };
 }
 
+// Verdeckte Absicht (kein Text über dem Gegner): Schaden muss aus dem Code gelesen werden.
+// Gut liest meist richtig, schwach verschätzt sich oft (einmal pro Zug entschieden).
+function seenIncoming(dbg) {
+  const C = dbg.C;
+  const key = `${C.turn}`;
+  if (B.seen?.key === key && B.seen.fight === B.fight) return B.seen.val;
+  let val = 0;
+  dbg.alive().forEach((e) => {
+    const d = e.intent?.dmg ?? 0;
+    const i = C.enemies.indexOf(e);
+    const shown = !!document.querySelector(`.foe[data-target="${i}"] .intent-sum`);
+    if (shown || chance(sk() + 0.15)) val += d;
+    // Verlesen: verwechselt meist die Runden (Angriff ↔ kein Angriff) oder verrechnet sich
+    else val += d > 0 ? rand([0, Math.round(d / 3), Math.round(d * 1.5)]) : rand([0, 14, 25]);
+  });
+  B.seen = { key, val, fight: B.fight };
+  return val;
+}
+
+// Hat der Spieler in diesem Zug verstanden, dass Block den Gegner heilt? (gut meist, schwach selten)
+function seenHeal() {
+  const key = `${_debugCombat().C.turn}`;
+  if (B.heal?.key === key && B.heal.fight === B.fight) return B.heal.val;
+  B.heal = { key, fight: B.fight, val: chance(sk() + 0.15) };
+  return B.heal.val;
+}
+
 function score(dbg, sim) {
   const { start, res } = sim;
   if (!res.ok) return -99;
@@ -52,7 +79,7 @@ function score(dbg, sim) {
   let dmg = 0;
   let kills = 0;
   for (const { e, d } of deltas) { dmg += Math.max(0, Math.min(d, e.hp)); if (d >= e.hp) kills++; }
-  const incoming = dbg.alive().reduce((s, e) => s + (e.intent?.dmg ?? 0), 0);
+  const incoming = seenIncoming(dbg);
   const needBlock = Math.max(0, incoming - C.block);
   const blockGain = (v.block ?? start.block) - start.block;
   const usefulBlock = Math.min(Math.max(0, blockGain), needBlock);
@@ -63,7 +90,16 @@ function score(dbg, sim) {
   const d = (k) => (typeof v[k] === 'number' && typeof start[k] === 'number' ? v[k] - start[k] : 0);
   const listGain = (k) => (Array.isArray(v[k]) && Array.isArray(start[k]) ? v[k].reduce((a, b) => a + b, 0) - start[k].reduce((a, b) => a + b, 0) : 0);
   const status = (d('ziel_brand') + listGain('gegner_brand')) * 1.6 + (d('ziel_schwach') + listGain('gegner_schwach')) * 1.5 + d('ziel_verwundbar') * 2 + d('dornen') * 2.5 + (d('ziel_frost') + listGain('gegner_frost')) * 1.4 + listGain('begleiter') * 2;
-  return dmg + kills * 12 + usefulBlock * 1.2 + lifeDelta * 1.1 + strength * 4 + energy * 3 + Math.max(0, crystals) * 0.7 + status;
+  // Verdeckter Gegner, der sich bei Block heilt (Labyrinthkönigin): Wer den Code richtig gelesen hat, rechnet das mit ein
+  let feed = 0;
+  if (blockGain > 0 && seenHeal()) {
+    for (const e of dbg.alive()) {
+      if (!e.boss) continue;
+      const r = runPy(e.code, { ...dbg.enemyVars(e), block: C.block + blockGain }, { trace: false });
+      feed += Math.max(0, (r.vars.mein_leben ?? e.hp) - e.hp);
+    }
+  }
+  return -feed * 1.2 + dmg + kills * 12 + usefulBlock * 1.2 + lifeDelta * 1.1 + strength * 4 + energy * 3 + Math.max(0, crystals) * 0.7 + status;
 }
 
 async function combatTurn() {
@@ -285,7 +321,8 @@ function reward() {
   const cards = $$('.reward [data-id]');
   const run = game.run;
   if (B.mode === 'gut' || (B.mode === 'schwach' && chance(0.4))) {
-    const pref = ['salve', 'kettenblitz', 'streustrahl', 'kristallwurf', 'kristall', 'abwaegen', 'konter', 'wut', 'hinrichtung', 'ordnen', 'spitzenstein', 'kraftschub', 'kristallregen', 'schildwall', 'scheibe', 'doppelschlag', 'ueberladung', 'kettenschlag', 'aufladen', 'blutpakt'];
+    // Wegelabyrinth zuerst: ausgewogen (Block und Schaden), danach die Karten der Hauptwelt
+    const pref = ['rueckzug', 'wegsucher', 'fluchtweg', 'bestetour', 'umkehr', 'salve', 'kettenblitz', 'streustrahl', 'kristallwurf', 'kristall', 'abwaegen', 'konter', 'wut', 'hinrichtung', 'ordnen', 'spitzenstein', 'kraftschub', 'kristallregen', 'schildwall', 'scheibe', 'doppelschlag', 'ueberladung', 'kettenschlag', 'aufladen', 'blutpakt'];
     const sorted = cards.sort((a, b) => pref.indexOf(a.dataset.id) - pref.indexOf(b.dataset.id));
     if (run.deck.length > 18 || !sorted.length) { log('belohnung', 'übersprungen'); $('.reward .skip').click(); return; }
     log('belohnung', `Karte: ${CARDS[sorted[0].dataset.id].name}`);
@@ -351,7 +388,7 @@ export async function start(mode = 'gut', hero = 'magierin', { builds = null, ac
   Object.assign(B, { log: [], summary: null, running: true, mode, fights: [], rooms: [], fight: null, done: {} });
   game.meta.settings.tempo = 'turbo';
   if (builds !== null) game.meta.advanced = builds;
-  game.meta.tut = { karte: true, kampf: true, schmiede: true, debug: true, raetsel: true, haendler: true, rast: true, belohnung: true, akt2: true, akt3: true, akt4: true, builds: true };
+  game.meta.tut = { karte: true, kampf: true, schmiede: true, debug: true, raetsel: true, haendler: true, rast: true, belohnung: true, akt2: true, akt3: true, akt4: true, builds: true, labboss: true, labyrinth: true };
   game.run = null;
   save();
   window.confirm = () => true;

@@ -220,3 +220,33 @@ export function tutorialAct4() {
     { sel: '.hand', text: 'Auch deine Karten bauen jetzt Objekte, zum Beispiel ein Schild, das mit <code>halten()</code> Block gibt. Und Vorsicht: Manche Gegner bauen mit einer Methode neue Gegner!' },
   ]);
 }
+
+// ---------- Übungswelt Wegelabyrinth (Direktlink) ----------
+// Ersetzt die allgemeine Kampf-Einführung: gleiche Grundlagen, aber am Backtracking gezeigt.
+export function tutorialLabyrinth() {
+  // Schon aufgewärmt (Grundlagen bekannt)? Dann nur das Neue im Labyrinth.
+  const kurz = tutorialSeen('kampf');
+  game.meta.tut ??= {};
+  if (!kurz) game.meta.tut.labyrinth = true;
+  const nurNeu = (s) => (kurz ? s.filter((x) => x.neu) : s);
+  runTutorial(kurz ? 'labyrinth' : 'kampf', nurNeu([
+    { sel: '.fighter.hero', text: 'Das bist <b>du</b>. Die gelbe Kugel ist deine <b>Energie</b>, der rote Balken dein <b>Leben</b>.' },
+    { neu: true, sel: '.foe .intent', text: 'Das ist ein <b>Gegner</b>. Über ihm steht als Python-Code, was er vorhat. Im Labyrinth suchen auch die Gegner Wege, mit einer <b>rekursiven Funktion</b>. Daneben steht, was dabei herauskommt. Mit <b>❓</b> gehst du den Code Schritt für Schritt durch.' },
+    { sel: '.side-panel.left', text: 'Das sind <b>deine Variablen</b>. Deine Karten lesen und ändern sie.' },
+    { sel: '.side-panel.right', text: 'Und das sind die <b>Variablen der Gegner</b>. <code>ziel_leben</code> ist das Leben des Gegners, den du angreifst.' },
+    { neu: true, sel: card('Wegsucher'), text: 'Unten liegen deine <b>Karten</b>, jede ist ein Stück Python. Der <b>Wegsucher</b> probiert ab dem Tor alle Wege aus. Tippe ihn an.', until: () => !!document.querySelector('.sel-bar') },
+    { neu: true, sel: '.sel-bar .play', text: 'Die Zahl oben links kostet Energie. <b>Spiel die Karte aus!</b>', click: true },
+    { neu: true, sel: '.side-panel.left', text: 'Schau auf <code>weg</code>: Bei jedem Schritt kommt ein Ort dazu (<code>append</code>), beim Zurückgehen fällt er wieder heraus (<code>pop</code>). Wird die Summe zu groß, geht die Suche sofort zurück.', until: () => idle() },
+    { neu: true, sel: '.zeit-badge', text: '⏱ <b>Rechenzeit:</b> Dein Code darf pro Zug nur 130 Schritte machen. Jede Karte zeigt oben rechts, wie viele sie braucht. Wer früh prüft, spart Schritte.' },
+    { sel: '.end-turn', text: '<b>Block</b> (z. B. von Schutz oder Rückzug) fängt Schaden ab. Wenn du fertig bist: <b>Zug beenden</b>. Dann führt der Gegner seinen Code aus.', click: true },
+    { sel: '.side-panel.right', text: 'Jetzt rechnet der Gegner.', until: () => idle() },
+    { sel: '.hand', text: 'Du bist wieder dran, mit neuen Karten und voller Energie. <b>Besiege den Gegner!</b> Leuchtet eine Karte lila, ist das eine 🔮 <b>Eingebung</b>: Sagst du vorher, was sie bewirkt, wirkt sie doppelt.' },
+  ]));
+}
+
+export function tutorialLabBoss() {
+  runTutorial('labboss', [
+    { sel: '.foe .intent', text: '<b>Die Labyrinthkönigin</b> verrät nicht, was sie vorhat: Hier steht kein Ergebnis. <b>Lies ihren Code.</b> Welche Wege findet <code>jagd</code> in dieser Runde, und was passiert danach?' },
+    { sel: '.foe .badges', text: '<code>runde</code> zählt mit. Achte darauf, dass <code>runde += 1</code> schon <b>vor</b> der Suche läuft. Und schau genau hin, wann dir Block hilft und wann er ihr nützt.' },
+  ]);
+}

@@ -140,6 +140,14 @@ export const BILDER = {
 
 // Akt-2-Gegner nutzen vorerst umgefärbte Bilder (eigene Meshy-Figuren können später folgen).
 const VARIANTEN = {
+  // Wegelabyrinth und Aufwärmen: umgefärbte vorhandene Bilder
+  irrlicht: ['echofledermaus', 'hue-rotate(150deg) saturate(1.4)'],
+  pfadspinne: ['schwarmbiene', 'hue-rotate(200deg)'],
+  labwaechter: ['turmwaechter', 'hue-rotate(90deg)'],
+  minotaurus: ['gladiator', 'sepia(0.5) hue-rotate(-20deg) saturate(1.3)'],
+  labkoenigin: ['spiegelkoenigin', 'hue-rotate(120deg) saturate(1.2)'],
+  uebungspuppe: ['minigolem', 'sepia(0.6)'],
+  strohgolem: ['ruestungsgolem', 'sepia(0.8) saturate(1.4)'],
 };
 const SHADOW = 'drop-shadow(0 0 1px rgba(255,255,255,.45)) drop-shadow(0 6px 6px rgba(0,0,0,.5))';
 const img = (id) => {

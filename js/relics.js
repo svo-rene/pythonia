@@ -1,5 +1,5 @@
 // Relikte: kleine Python-Funktionen, die zu festen Zeitpunkten laufen. Die Reihenfolge legt der Spieler fest.
-import { RELICS, HOOKS, ACHIEVEMENTS } from './data.js';
+import { RELICS, HOOKS, ACHIEVEMENTS, WORLDS } from './data.js';
 import { game, save, shuffle, noteBook } from './state.js';
 import { esc, codeView, modal, toast } from './ui.js';
 import { explainCode } from './explain.js';
@@ -25,7 +25,9 @@ export function relicPool() {
   return Object.keys(RELICS).filter((k) => !RELICS[k].trait && !run.relics.includes(k)
     && (!RELICS[k].start || builds) && (!RELICS[k].build || builds) && (!RELICS[k].advanced || game.meta.advanced)
     && (!RELICS[k].act || (run.act ?? 1) >= RELICS[k].act)
-    && (!RELICS[k].unlock || game.meta.achievements.includes(RELICS[k].unlock)));
+    && (!RELICS[k].unlock || game.meta.achievements.includes(RELICS[k].unlock))
+    // Welten wie das Wegelabyrinth: keine Relikte, die von selbst Block geben (die Königin heilt sich bei Block)
+    && !(run.world && WORLDS[run.world]?.ohneBlockRelikte && /block\s*\+=/.test(RELICS[k].code)));
 }
 
 export function gainRelic(id) {

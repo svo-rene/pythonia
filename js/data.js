@@ -1174,8 +1174,15 @@ Object.assign(ACTS[4], {
 CONCEPTS.backtracking = { name: 'Backtracking', act: 3, price: 0 };
 CARD_SETS.backtracking = { name: 'Backtracking', icon: '🧭', act: 3, text: 'Wege ausprobieren: prüfen, hingehen (append), weitergehen, zurückgehen (pop).' };
 
-const LAB_WEGE = 'wege = {"Tor": ["Gang", "Saal"], "Gang": ["Gruft"], "Saal": [], "Gruft": []}';
-const LAB_KRAFT = (saal) => `kraft = {"Tor": 0, "Gang": 3, "Saal": ${saal}, "Gruft": 4}`;
+// Dictionary als Python-Code, ein Eintrag (oder wenige) pro Zeile, damit nichts mitten in der Zeile umbricht
+const DICT = (name, eintraege, proZeile = 1) => {
+  const teile = Object.entries(eintraege).map(([k, v]) => `"${k}": ${Array.isArray(v) ? `[${v.map((x) => `"${x}"`).join(', ')}]` : v}`);
+  const zeilen = [];
+  for (let i = 0; i < teile.length; i += proZeile) zeilen.push('    ' + teile.slice(i, i + proZeile).join(', '));
+  return `${name} = {\n${zeilen.join(',\n')}\n}`;
+};
+const LAB_WEGE = DICT('wege', { Tor: ['Gang', 'Saal'], Gang: ['Gruft'], Saal: [], Gruft: [] });
+const LAB_KRAFT = (saal) => DICT('kraft', { Tor: 0, Gang: 3, Saal: saal, Gruft: 4 }, 2);
 const SUCHE = (grenze) => [
   'def suche(ort, summe):',
   '    summe = summe + kraft[ort]',
@@ -1190,8 +1197,10 @@ const SUCHE = (grenze) => [
 ];
 const WEGSUCHER = (saal) => [LAB_WEGE, LAB_KRAFT(saal), 'weg = []', 'treffer = []', ...SUCHE(8), 'suche("Tor", 0)', 'ziel_leben -= sum(treffer)'].join('\n');
 
-const UMKEHR_WEGE = 'wege = {"Tor": ["Gang", "Saal"], "Gang": ["Gruft", "Keller"], "Saal": [], "Gruft": [], "Keller": []}\nkraft = {"Tor": 0, "Gang": 6, "Saal": 4, "Gruft": 1, "Keller": 2}\ntreffer = []';
-const HAFEN = 'wege = {"Hafen": ["Markt", "Mole"], "Markt": ["Kirche", "Rathaus"], "Mole": ["Leuchtturm"],\n        "Kirche": [], "Rathaus": [], "Leuchtturm": []}\nkraft = {"Hafen": 0, "Markt": 2, "Mole": 4, "Kirche": 5, "Rathaus": 3, "Leuchtturm": 6}';
+const UMKEHR_WEGE = [DICT('wege', { Tor: ['Gang', 'Saal'], Gang: ['Gruft', 'Keller'], Saal: [], Gruft: [], Keller: [] }),
+  DICT('kraft', { Tor: 0, Gang: 6, Saal: 4, Gruft: 1, Keller: 2 }, 2), 'treffer = []'].join('\n');
+const HAFEN = [DICT('wege', { Hafen: ['Markt', 'Mole'], Markt: ['Kirche', 'Rathaus'], Mole: ['Leuchtturm'], Kirche: [], Rathaus: [], Leuchtturm: [] }),
+  DICT('kraft', { Hafen: 0, Markt: 2, Mole: 4, Kirche: 5, Rathaus: 3, Leuchtturm: 6 }, 2)].join('\n');
 const BESTE = (faktor, netz = 'tor') => [...(netz === 'hafen' ? [HAFEN] : [LAB_WEGE, LAB_KRAFT(4)]),
   'def beste(ort, summe):',
   '    summe = summe + kraft[ort]',
@@ -1206,7 +1215,7 @@ const BESTE = (faktor, netz = 'tor') => [...(netz === 'hafen' ? [HAFEN] : [LAB_W
   '            gross = wert',
   '    return gross',
   `ziel_leben -= ${faktor} * beste("${netz === 'hafen' ? 'Hafen' : 'Tor'}", 0)`].join('\n');
-const FLUCHT = (wirkung) => ['wege = {"Zelle": ["Flur", "Luke"], "Flur": ["Wache", "Tür"], "Wache": [],\n        "Tür": ["Ausgang"], "Luke": [], "Ausgang": []}',
+const FLUCHT = (wirkung) => [DICT('wege', { Zelle: ['Flur', 'Luke'], Flur: ['Wache', 'Tür'], Wache: [], 'Tür': ['Ausgang'], Luke: [], Ausgang: [] }),
   'weg = []',
   'def flucht(ort):',
   '    weg.append(ort)',
@@ -1219,7 +1228,7 @@ const FLUCHT = (wirkung) => ['wege = {"Zelle": ["Flur", "Luke"], "Flur": ["Wache
   '    return False',
   'flucht("Zelle")',
   `block += ${wirkung}`].join('\n');
-const RUECKZUG = (faktor) => ['wege = {"Hof": ["Stall", "Turm"], "Stall": [], "Turm": ["Zinne"], "Zinne": []}', 'weg = []', 'zurueck = []',
+const RUECKZUG = (faktor) => [DICT('wege', { Hof: ['Stall', 'Turm'], Stall: [], Turm: ['Zinne'], Zinne: [] }), 'weg = []', 'zurueck = []',
   'def gehe(ort):',
   '    weg.append(ort)',
   '    for nach in wege[ort]:',
@@ -1257,15 +1266,16 @@ Object.assign(CARDS, {
 
 Object.assign(ENEMIES, {
   irrlicht: { name: 'Irrlicht', hp: 28,
-    code: 'wege = {"A": ["B", "C"], "B": [], "C": ["D"], "D": []}\nkraft = {"A": 1, "B": 2, "C": 1, "D": 2}\ntreffer = []\ndef irr(ort, summe):\n    summe = summe + kraft[ort]\n    if summe > 6:\n        return\n    if wege[ort] == []:\n        treffer.append(summe)\n    for nach in wege[ort]:\n        irr(nach, summe)\nirr("A", 0)\nleben -= sum(treffer)' },
+    code: DICT('wege', { A: ['B', 'C'], B: [], C: ['D'], D: [] }, 2) + '\n' + DICT('kraft', { A: 1, B: 2, C: 1, D: 2 }, 4) + '\ntreffer = []\ndef irr(ort, summe):\n    summe = summe + kraft[ort]\n    if summe > 6:\n        return\n    if wege[ort] == []:\n        treffer.append(summe)\n    for nach in wege[ort]:\n        irr(nach, summe)\nirr("A", 0)\nleben -= sum(treffer)' },
   pfadspinne: { name: 'Pfadspinne', hp: 34,
-    code: 'wege = {"N": ["O", "S"], "O": ["W"], "S": [], "W": []}\nweg = []\nlaengen = []\ndef spinne(ort):\n    weg.append(ort)\n    laengen.append(len(weg))\n    for nach in wege[ort]:\n        spinne(nach)\n    weg.pop()\nspinne("N")\nleben -= 2 * max(laengen)' },
+    code: DICT('wege', { N: ['O', 'S'], O: ['W'], S: [], W: [] }, 2) + '\nweg = []\nlaengen = []\ndef spinne(ort):\n    weg.append(ort)\n    laengen.append(len(weg))\n    for nach in wege[ort]:\n        spinne(nach)\n    weg.pop()\nspinne("N")\nleben -= 2 * max(laengen)' },
   labwaechter: { name: 'Labyrinthwächter', hp: 44, mem: { runde: 0 },
-    code: 'wege = {"A": ["B", "C"], "B": ["D"], "C": [], "D": []}\nkraft = {"A": 0, "B": 4, "C": 6, "D": 3}\nrunde += 1\ndef angriff(ort, summe):\n    summe = summe + kraft[ort]\n    if summe > 4 + runde:\n        return 0\n    gross = summe\n    for nach in wege[ort]:\n        wert = angriff(nach, summe)\n        if wert > gross:\n            gross = wert\n    return gross\nleben -= angriff("A", 0)' },
+    code: DICT('wege', { A: ['B', 'C'], B: ['D'], C: [], D: [] }, 2) + '\n' + DICT('kraft', { A: 0, B: 4, C: 6, D: 3 }, 4) + '\nrunde += 1\ndef angriff(ort, summe):\n    summe = summe + kraft[ort]\n    if summe > 4 + runde:\n        return 0\n    gross = summe\n    for nach in wege[ort]:\n        wert = angriff(nach, summe)\n        if wert > gross:\n            gross = wert\n    return gross\nleben -= angriff("A", 0)' },
   minotaurus: { name: 'Der Minotaurus', hp: 85, elite: true, mem: { weg: [] },
-    code: '# Er vergisst zurückzugehen: Sein weg wird jede Runde länger!\nwege = {"Eingang": ["Links", "Rechts"], "Links": [], "Rechts": []}\ndef renne(ort):\n    weg.append(ort)\n    for nach in wege[ort]:\n        renne(nach)\nrenne("Eingang")\nleben -= len(weg) + 2' },
-  labkoenigin: { name: 'Die Labyrinthkönigin', hp: 120, boss: true, mem: { runde: 0 },
-    code: 'wege = {"Thron": ["Ost", "West"], "Ost": ["Gruft"], "West": [], "Gruft": []}\nkraft = {"Thron": 0, "Ost": 4, "West": 5, "Gruft": 4}\ntreffer = []\nrunde += 1\ndef jagd(ort, summe):\n    summe = summe + kraft[ort]\n    if summe > 4 + 2 * runde:\n        return\n    if wege[ort] == []:\n        treffer.append(summe)\n    for nach in wege[ort]:\n        jagd(nach, summe)\njagd("Thron", 0)\nif runde % 3 == 0:\n    mein_leben += 3 * len(treffer)\nelse:\n    leben -= sum(treffer)' },
+    code: '# Er geht nie zurück (kein pop):\n# Sein weg wird jede Runde länger!\n' + DICT('wege', { Eingang: ['Links', 'Rechts'], Links: [], Rechts: [] }) + '\ndef renne(ort):\n    weg.append(ort)\n    for nach in wege[ort]:\n        renne(nach)\nrenne("Eingang")\nleben -= len(weg) + 2' },
+  labkoenigin: { name: 'Die Labyrinthkönigin', hp: 110, boss: true, mem: { runde: 0 },
+    code: DICT('wege', { Thron: ['Ost', 'West'], Ost: ['Gruft', 'Turm'], West: ['Brunnen'], Brunnen: ['Grotte'], Gruft: [], Turm: [], Grotte: [] }) + '\n'
+      + DICT('kraft', { Thron: 0, Ost: 3, West: 4, Gruft: 3, Turm: 5, Brunnen: 5, Grotte: 2 }, 3) + '\ntreffer = []\nrunde += 1\ndef jagd(ort, summe):\n    summe = summe + kraft[ort]\n    if summe > 4 + 2 * runde:\n        return\n    if wege[ort] == []:\n        treffer.append(summe)\n    for nach in wege[ort]:\n        jagd(nach, summe)\njagd("Thron", 0)\nif runde % 2 == 1:\n    if block > 0:\n        mein_leben += 12 * len(treffer)\nelse:\n    leben -= sum(treffer)' },
 });
 Object.assign(ENCOUNTERS, {
   irrlicht: ['irrlicht'],
@@ -1312,7 +1322,7 @@ Object.assign(FORGES, {
     karte: { name: 'Tourensucher', cost: 1, type: 'angriff', target: true, text: 'Deine geschmiedete Karte: alle Touren bis 8 Kraft treffen (7 + 4 = 11).' },
   },
   beste_tour: {
-    titel: 'Die beste Tour', stufe: 'schwer', modus: 'frei', konzepte: ['backtracking', 'for', 'if'], maxZeilen: 14,
+    titel: 'Die beste Tour', stufe: 'schwer', modus: 'frei', konzepte: ['backtracking', 'for', 'if'], maxZeilen: 23,
     auftrag: 'Schreibe die rekursive Funktion beste(ort, summe). Sie gibt die größte Summe zurück, mit der man von ort aus ein Ende erreicht, ohne mehr als 9 Kraft zu brauchen (zu viel: 0). Die Karte zieht das Doppelte von beste("Tor", 0) ab.',
     vorlage: LAB_WEGE + '\n' + LAB_KRAFT(4) + '\n\ndef beste(ort, summe):\n    # prüfen, Ende erkennen, alle Wege probieren, das Beste zurückgeben\n    return 0\n\nziel_leben -= 2 * beste("Tor", 0)\n',
     loesung: BESTE(2),
@@ -1351,8 +1361,22 @@ const LAB_PLAN = [
   { zufall: { kampf: 2, elite: 1 }, pool: ['waechter_irrlicht', 'irrlicht_spinne'], elite: 'minotaurus' },
   { typ: 'rast' },
 ];
-WORLDS.labyrinth = { name: 'Das Wegelabyrinth', icon: '🧭', nach: 3, level: 3, set: 'backtracking', plan: LAB_PLAN, boss: 'labboss',
+WORLDS.labyrinth = { name: 'Das Wegelabyrinth', icon: '🧭', nach: 3, level: 3, set: 'backtracking', plan: LAB_PLAN, boss: 'labboss', bossVerdeckt: true, ohneKristalle: true, ohneBlockRelikte: true,
   nurLink: true, nurSet: true, zeit: 130, tempo: 0.5, bug: 'vergessener_rueckweg', raetselKonzept: 'backtracking',
   startdeck: ['funke', 'funke', 'schutz', 'schutz', 'wegsucher', 'wegsucher', 'rueckzug', 'fluchtweg', 'umkehr'],
   text: 'Alles hier sucht Wege: prüfen, hingehen, weitergehen, zurückgehen. Deine Karten, die Gegner, die Schmiede und die Rätsel – überall steckt Backtracking.',
-  intro: 'Im Wegelabyrinth probiert jeder Zauber Wege aus: Er prüft, ob es noch passt, setzt den Ort in weg (append), geht weiter (Rekursion) und nimmt ihn beim Zurückgehen wieder heraus (pop). Sieh in der Variablentafel zu, wie weg wächst und schrumpft. Jeder Zug hat 130 Rechenschritte ⏱ – wer früh prüft, spart Zeit.' };
+  intro: 'Hier sucht alles Wege: deine Karten, die Gegner, die Schmiede und die Rätsel. Immer nach dem Muster prüfen → hingehen (append) → weitergehen → zurückgehen (pop). Pro Zug hast du 130 Rechenschritte ⏱. Und die Königin am Ende verrät nicht, was sie vorhat: Ihren Code musst du selbst lesen.' };
+
+// ---------- Vorwelt zum Wegelabyrinth: Aufwärmen (überspringbar) ----------
+// Zwei kurze Kämpfe mit Einsteigerkarten, damit man die Bedienung kennt. Danach geht es mit derselben Figur ins Labyrinth.
+Object.assign(ENEMIES, {
+  uebungspuppe: { name: 'Übungspuppe', hp: 16,
+    code: '# Die Puppe schlägt jede Runde gleich zu\nleben -= 4' },
+  strohgolem: { name: 'Strohgolem', hp: 30, boss: true, mem: { runde: 0 },
+    code: 'runde += 1\nif runde % 2 == 1:\n    leben -= 3\nelse:\n    leben -= 9' },
+});
+Object.assign(ENCOUNTERS, { uebung: ['uebungspuppe'], uebungsboss: ['strohgolem'] });
+WORLDS.aufwaermen = { name: 'Aufwärmen', icon: '🔥', nach: 1, level: 1, plan: [{ typ: 'kampf', pool: ['uebung'] }], boss: 'uebungsboss',
+  nurLink: true, ohneBelohnung: true, weiter: 'labyrinth',
+  startdeck: ['funke', 'funke', 'funke', 'funke', 'schutz', 'schutz', 'schutz'],
+  text: 'Zwei kurze Übungskämpfe mit Funke und Schutz. Danach geht es ins Wegelabyrinth.' };
