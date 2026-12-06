@@ -532,3 +532,12 @@ body.linkwelt .hand .card pre.code.small .ind { letter-spacing: -0.5ch; }   /* E
 body.linkwelt .hand .card pre.code.small .ln { padding-left: 4px; }
 body.linkwelt .foe { width: 280px; }
 body.linkwelt .foe.boss { width: 330px; }
+
+/* Story im Wegelabyrinth: Fluch der Königin nach dem Übungskampf */
+.fluch { text-align: center; }
+.fluch .fluch-bild { height: 170px; display: flex; justify-content: center; margin: 4px 0 8px; }
+.fluch .fluch-bild .sprite { height: 100%; width: auto; }
+.fluch .sagt { font-style: italic; color: var(--accent); }
+.fluch p { margin: 8px auto; max-width: 640px; }
+.fluch .fluch-karten { text-align: left; max-width: 560px; margin: 8px auto; padding-left: 1.2em; }
+.fluch .fluch-karten li { margin: 4px 0; }

@@ -7,8 +7,9 @@ import { runPy } from '../js/natter.js';
 import { _debugCombat } from '../js/combat.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-// Spielstärke: gut ≈ 7–8 von 10, schwach ≈ 3 von 10 (liest Code unsicher), schlecht = rein zufällig
-const SKILL = { gut: 0.75, schwach: 0.3 };
+// Spielstärke: meister ≈ 9–10 von 10, sehrgut ≈ 8–9 von 10, gut ≈ 7 von 10, schwach ≈ 3 von 10 (liest Code unsicher), schlecht = rein zufällig
+const SKILL = { meister: 0.95, sehrgut: 0.85, gut: 0.7, schwach: 0.3 };
+const gutModus = () => ['gut', 'sehrgut', 'meister'].includes(B.mode);
 const sk = () => SKILL[B.mode] ?? 0;
 const smart = () => B.mode in SKILL;
 const chance = (p) => Math.random() < p;
@@ -90,16 +91,25 @@ function score(dbg, sim) {
   const d = (k) => (typeof v[k] === 'number' && typeof start[k] === 'number' ? v[k] - start[k] : 0);
   const listGain = (k) => (Array.isArray(v[k]) && Array.isArray(start[k]) ? v[k].reduce((a, b) => a + b, 0) - start[k].reduce((a, b) => a + b, 0) : 0);
   const status = (d('ziel_brand') + listGain('gegner_brand')) * 1.6 + (d('ziel_schwach') + listGain('gegner_schwach')) * 1.5 + d('ziel_verwundbar') * 2 + d('dornen') * 2.5 + (d('ziel_frost') + listGain('gegner_frost')) * 1.4 + listGain('begleiter') * 2;
-  // Verdeckter Gegner, der sich bei Block heilt (Labyrinthkönigin): Wer den Code richtig gelesen hat, rechnet das mit ein
-  let feed = 0;
-  if (blockGain > 0 && seenHeal()) {
+  // Gegner, die auf deinen Zug reagieren (vorher = Schaden dieses Zugs, energie = was dir übrig bleibt):
+  // Wer ihren Code verstanden hat, rechnet vorher nach, was die Karte bei ihnen auslöst (Spiegel, Königin …)
+  let drain = 0;
+  if (seenHeal()) {
+    const rest = v.energie ?? start.energie;
     for (const e of dbg.alive()) {
-      if (!e.boss) continue;
-      const r = runPy(e.code, { ...dbg.enemyVars(e), block: C.block + blockGain }, { trace: false });
-      feed += Math.max(0, (r.vars.mein_leben ?? e.hp) - e.hp);
+      if (!/\b(vorher|energie)\b/.test(e.code)) continue;
+      const treffer = deltas.find((x) => x.e === e)?.d ?? 0;
+      if (treffer >= e.hp) continue;
+      const vor = runPy(e.code, { ...dbg.enemyVars(e) }, { trace: false });
+      const nach = runPy(e.code, { ...dbg.enemyVars(e), mein_leben: e.hp - treffer, energie: rest, block: C.block + Math.max(0, blockGain) }, { trace: false });
+      drain += (vor.vars.leben ?? 0) - (nach.vars.leben ?? 0);
+      // Was der Gegner sich selbst antut, wenn man ihn nicht trifft (Verirrter), geht durch den Treffer verloren
+      const selbstVor = e.hp - (vor.vars.mein_leben ?? e.hp);
+      const selbstNach = e.hp - treffer - (nach.vars.mein_leben ?? e.hp - treffer);
+      drain += selbstVor - selbstNach;
     }
   }
-  return -feed * 1.2 + dmg + kills * 12 + usefulBlock * 1.2 + lifeDelta * 1.1 + strength * 4 + energy * 3 + Math.max(0, crystals) * 0.7 + status;
+  return -drain * 1.1 + dmg + kills * 12 + usefulBlock * 1.2 + lifeDelta * 1.1 + strength * 4 + energy * 3 + Math.max(0, crystals) * 0.7 + status;
 }
 
 async function combatTurn() {
@@ -113,9 +123,12 @@ async function combatTurn() {
     const k = sk();
     // Ziel: meist der schwächste Gegner, ein unsicherer Spieler wählt öfter irgendeinen
     const live = C.enemies.map((e, i) => ({ e, i })).filter((x) => x.e.hp > 0 && !x.e.gespalten).sort((a, b) => a.e.hp - b.e.hp);
-    const tgt = live.length ? (chance(0.5 + k / 2) ? live[0] : rand(live)) : null;
-    if (tgt && C.target !== tgt.i) { $(`.foe[data-target="${tgt.i}"]`)?.click(); await sleep(30); }
+    let tgt = live.length ? (chance(0.5 + k / 2) ? live[0] : rand(live)) : null;
+    // Wer den Gegnercode gelesen hat, wählt das Ziel nach der Wirkung (z. B. den Verirrten in Ruhe lassen)
+    const ziele = live.length > 1 && seenHeal() ? live : tgt ? [tgt] : [null];
     let best = null;
+    for (const z of ziele) {
+    if (z) C.target = z.i;
     for (const uid of affordable) {
       const def = dbg.cardDef(dbg.cardByUid(uid));
       const values = def.eingabe ? (() => { const r = dbg.inputRange(def); const a = []; for (let n = r.min; n <= r.max; n++) a.push(n); return a; })() : [null];
@@ -125,9 +138,12 @@ async function combatTurn() {
         // Code falsch gelesen: Die Wirkung wird deutlich über- oder unterschätzt
         if (chance((1 - k) * 0.35)) s *= 0.3 + Math.random() * 1.4;
         s += gauss() * (1 - k) * 6;
-        if (!best || s > best.s) best = { uid, val, s, sim };
+        if (!best || s > best.s) best = { uid, val, s, sim, z };
       }
     }
+    }
+    tgt = best?.z ?? tgt;
+    if (tgt) { $(`.foe[data-target="${tgt.i}"]`)?.click(); await sleep(30); }
     if (!best || best.s <= 0.5) { B.fight.endTurns++; $('.end-turn').click(); return; }
     const predict = C.inspired === best.uid && chance(0.4 + k * 0.6) ? best.sim : null;
     await playCard(dbg, best.uid, best.val, predict);
@@ -288,7 +304,7 @@ async function shop() {
   st.steps++;
   const run = game.run;
   if (st.steps > 8) { $('.shop .leave').click(); return; }
-  if (B.mode === 'gut' || (B.mode === 'schwach' && chance(0.5))) {
+  if (gutModus() || (B.mode === 'schwach' && chance(0.5))) {
     const concept = $$('.shop [data-concept]').find((b) => !b.disabled);
     if (concept && !st.concept) { st.concept = true; log('haendler', `Konzept kaufen: ${concept.closest('.offer').querySelector('b').innerText}`); concept.click(); return; }
     const relic = $('.shop .buy-relic:not([disabled])');
@@ -320,7 +336,7 @@ function rest() {
 function reward() {
   const cards = $$('.reward [data-id]');
   const run = game.run;
-  if (B.mode === 'gut' || (B.mode === 'schwach' && chance(0.4))) {
+  if (gutModus() || (B.mode === 'schwach' && chance(0.4))) {
     // Wegelabyrinth zuerst: ausgewogen (Block und Schaden), danach die Karten der Hauptwelt
     const pref = ['rueckzug', 'wegsucher', 'fluchtweg', 'bestetour', 'umkehr', 'salve', 'kettenblitz', 'streustrahl', 'kristallwurf', 'kristall', 'abwaegen', 'konter', 'wut', 'hinrichtung', 'ordnen', 'spitzenstein', 'kraftschub', 'kristallregen', 'schildwall', 'scheibe', 'doppelschlag', 'ueberladung', 'kettenschlag', 'aufladen', 'blutpakt'];
     const sorted = cards.sort((a, b) => pref.indexOf(a.dataset.id) - pref.indexOf(b.dataset.id));
@@ -339,7 +355,7 @@ function event() {
     const code = codeOf($('.event-box pre'));
     const name = $('.event-box p b code').innerText;
     const right = runPy(code, {}, { trace: false }).vars[name];
-    const ok = smart() && chance(B.mode === 'gut' ? 0.85 : 0.4);
+    const ok = smart() && chance(gutModus() ? 0.85 : 0.4);
     const val = ok ? right : right + rand([-2, -1, 1, 2]);
     $('.riddle-input').value = String(val);
     log('raetsel', `Rätsel (${name}): ${ok ? 'richtig' : 'falsch'}`);
@@ -369,7 +385,7 @@ function mapStep() {
     const hp = run.hp / run.maxHp;
     const safe = open.filter((b) => typ(b) !== 'elite' || hp > 0.85);
     pick = hp < 0.4 && safe.find((b) => typ(b) === 'rast') ? safe.find((b) => typ(b) === 'rast') : rand(safe.length ? safe : open);
-  } else if (B.mode === 'gut') {
+  } else if (gutModus()) {
     const hp = run.hp / run.maxHp;
     const order = hp < 0.45 ? ['rast', 'raetsel', 'haendler', 'kampf', 'schmiede', 'debug', 'elite']
       : hp > 0.75 ? ['elite', 'schmiede', 'raetsel', 'kampf', 'haendler', 'debug', 'rast']
@@ -384,11 +400,14 @@ function mapStep() {
 }
 
 // ---------- Hauptschleife ----------
-export async function start(mode = 'gut', hero = 'magierin', { builds = null, act = 1, world = null } = {}) {
+export async function start(mode = 'gut', hero = 'magierin', { builds = null, act = 1, world = null, talente = [] } = {}) {
   Object.assign(B, { log: [], summary: null, running: true, mode, fights: [], rooms: [], fight: null, done: {} });
   game.meta.settings.tempo = 'turbo';
+  game.meta.talents = [...talente];   // Talentbaum (Skillpunkte) fest vorgeben, damit Läufe vergleichbar sind
   if (builds !== null) game.meta.advanced = builds;
-  game.meta.tut = { karte: true, kampf: true, schmiede: true, debug: true, raetsel: true, haendler: true, rast: true, belohnung: true, akt2: true, akt3: true, akt4: true, builds: true, labboss: true, labyrinth: true };
+  game.meta.tut = { karte: true, kampf: true, schmiede: true, debug: true, raetsel: true, haendler: true, rast: true, belohnung: true, akt2: true, akt3: true, akt4: true, builds: true, labboss: true, labvorher: true, labyrinth: true };
+  // Raumerklärungen beim ersten Antippen überspringen
+  game.meta.raeume = ['kampf', 'elite', 'schmiede', 'debug', 'haendler', 'rast', 'raetsel', 'boss'];
   game.run = null;
   save();
   window.confirm = () => true;

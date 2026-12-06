@@ -117,7 +117,8 @@ const idle = () => !running() && !!document.querySelector('.end-turn:not([disabl
 export function tutorialMap() {
   runTutorial('karte', [
     { sel: '.cave', text: '<b>Willkommen in Pythonia!</b> Das ist die Karte dieser Welt. Jedes Symbol ist ein Raum, oben wartet der Boss.' },
-    { sel: '.mnode.open', text: 'Du kannst nur den Linien nach oben folgen. Tippe auf einen <b>leuchtenden Raum</b>.', click: true },
+    { sel: '.cave-entry', text: 'Du startest unten am Eingang. <b>Jeder leuchtende Raum</b> ist ein möglicher erster Schritt – du entscheidest, welchen Weg du nimmst. Danach geht es nur den Linien nach oben.' },
+    { sel: '.mnode.open', text: 'Was ein Symbol bedeutet, erfährst du, wenn du es zum ersten Mal antippst. <b>Wähle jetzt einen leuchtenden Raum.</b>' },
   ]);
 }
 
@@ -168,9 +169,11 @@ export function tutorialRiddle() {
   ]);
 }
 
-export function tutorialShop() {
+export function tutorialShop(ohneKonzepte = false) {
   runTutorial('haendler', [
-    { sel: '.shop .offers', text: 'Beim <b>Händler</b> lernst du neue Python-Konzepte wie <code>for</code>. Erst kommt eine kleine Frage, bezahlt wird nur bei richtiger Antwort.' },
+    ohneKonzepte
+      ? { sel: '.shop .offers.cards', text: 'Beim <b>Händler</b> kaufst du mit Gold neue Karten. Lies vorher ihren Code: Passt die Karte zu deinem Deck?' }
+      : { sel: '.shop .offers', text: 'Beim <b>Händler</b> lernst du neue Python-Konzepte wie <code>for</code>. Erst kommt eine kleine Frage, bezahlt wird nur bei richtiger Antwort.' },
     { sel: '.shop .remove', text: '<b>Karten entfernen</b> macht dein Deck schlanker. Dann ziehst du deine besten Karten öfter.' },
   ]);
 }
@@ -246,7 +249,13 @@ export function tutorialLabyrinth() {
 
 export function tutorialLabBoss() {
   runTutorial('labboss', [
-    { sel: '.foe .intent', text: '<b>Die Labyrinthkönigin</b> verrät nicht, was sie vorhat: Hier steht kein Ergebnis. <b>Lies ihren Code.</b> Welche Wege findet <code>jagd</code> in dieser Runde, und was passiert danach?' },
+    { sel: '.foe .intent', text: '<b>Die Labyrinthkönigin</b> zeigt dir ihre Absicht, aber die ändert sich mit jeder Karte, die du spielst. <b>Lies ihren Code vorher:</b> Welche Wege findet <code>jagd</code> in dieser Runde, und was passiert danach? Wird sie schwächer, bekommt sie neuen Code.' },
     { sel: '.foe .badges', text: '<code>runde</code> zählt mit. Achte darauf, dass <code>runde += 1</code> schon <b>vor</b> der Suche läuft. Und schau genau hin, wann dir Block hilft und wann er ihr nützt.' },
+  ]);
+}
+
+export function tutorialLabVorher() {
+  runTutorial('labvorher', [
+    { sel: '.foe .badges', text: 'Dieser Gegner merkt sich in <code>vorher</code> sein Leben vom letzten Zug. In seinem Zug rechnet er aus, wie viel du ihm seitdem abgezogen hast. <b>Lies genau, was er damit macht</b> – manchmal ist es klüger, anders oder gar nicht anzugreifen.' },
   ]);
 }

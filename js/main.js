@@ -5,7 +5,7 @@ import { showRelics, relicCode, relicView } from './relics.js';
 import { explainCode } from './explain.js';
 import { tutorialMap, resetTutorials } from './tutorial.js';
 import { game, save, load, newRun, cardDef, exportCode, importCode, resetAll, reachable, startNextAct, worldDef, setSaveSlot } from './state.js';
-import { heroSprite } from './sprites.js';
+import { heroSprite, enemySprite } from './sprites.js';
 import { loadNatter } from './natter.js';
 import { startCombat, rerenderCombat } from './combat.js';
 import { forgeRoom, debugRoom, shopRoom, restRoom, rewardScreen } from './rooms.js';
@@ -74,8 +74,8 @@ function showLinkTitle() {
     <p class="act-intro">${esc(w.intro ?? w.text)}</p>
     <div class="menu">
       ${run ? '<button class="btn big" data-a="continue">Weiterspielen</button>' : ''}
-      ${WORLDS.aufwaermen && LINK_WELT === 'labyrinth' ? `<button class="btn big ${run ? 'secondary' : ''}" data-a="warm">🔥 Erst aufwärmen <small>(2 kurze Übungskämpfe)</small></button>` : ''}
-      <button class="btn ${run || WORLDS.aufwaermen ? 'secondary' : 'big'}" data-a="new">${w.icon} ${run ? 'Neu beginnen (ohne Aufwärmen)' : 'Direkt ins Labyrinth'}</button>
+      ${WORLDS.aufwaermen && LINK_WELT === 'labyrinth' ? `<button class="btn big ${run ? 'secondary' : ''}" data-a="warm">${run ? '▶ Neu beginnen' : '▶ Abenteuer beginnen'} <small>(mit Einführung)</small></button>` : ''}
+      <button class="btn secondary" data-a="new">${w.icon} ${WORLDS.aufwaermen && LINK_WELT === 'labyrinth' ? 'Einführung überspringen, direkt ins Labyrinth' : run ? 'Neu beginnen' : 'Los geht’s'}</button>
       <button class="btn secondary" data-a="howto">So funktioniert's</button>
     </div>
     <p class="hint small">Versuche: ${game.meta.runs} · geschafft: ${game.meta.worldsDone.includes(LINK_WELT) ? 'ja ✔' : 'noch nicht'}</p></div>`;
@@ -264,6 +264,15 @@ const ROW_H = 92;
 function showMap() {
   topbar();
   const run = game.run;
+  // Welten mit nur einem Kampf (Lichtung): keine Karte, sofort hinein
+  if (worldDef(run).direkt && !run.pos) {
+    run.pos = 'boss';
+    run.path.push('boss');
+    run.pending = 'boss';
+    save();
+    enterRoom(run.map.nodes.boss);
+    return;
+  }
   const { nodes, edges, rows } = run.map;
   const open = new Set(reachable());
   const visited = new Set(run.path);
@@ -286,7 +295,7 @@ function showMap() {
       style="left:${n.x}%;top:${yOf(n)}px" title="${esc(label)}" aria-label="${esc(label)}"
       ${isOpen ? `data-node="${n.id}"` : 'disabled'}><span>${info.icon}</span>${n.forge ? `<i>${FORGE_LEVEL[n.forge] === 'schwer' ? '★★' : '★'}</i>` : ''}</button>`;
   }).join('');
-  const legend = Object.entries(ROOM_INFO).map(([k, i]) => `<li><span class="mnode mini ${k}"><span>${i.icon}</span></span>${i.name}</li>`).join('');
+  const legend = Object.entries(ROOM_INFO).map(([k, i]) => `<li title="${esc(i.info ?? '')}"><span class="mnode mini ${k}"><span>${i.icon}</span></span>${i.name}</li>`).join('');
   app().innerHTML = `<div class="map">
     <div class="map-head"><h2>${run.world && run.world !== 'haupt' ? `${WORLDS[run.world].icon} ${esc(WORLDS[run.world].name)}` : `Akt ${run.act ?? 1}: ${esc(ACTS[run.act ?? 1].name)}`}</h2>
       <p class="hint">Wähle einen leuchtenden Raum. Du kannst nur den Linien nach oben folgen.</p>
@@ -304,14 +313,26 @@ function showMap() {
       <ul class="legend">${legend}</ul>
     </div></div>`;
   app().querySelector('.skip-warm')?.addEventListener('click', () => weiterInWelt(WORLDS[run.world].weiter, 'Aufwärmen übersprungen'));
-  app().querySelectorAll('.mnode.open').forEach((b) => b.addEventListener('click', () => {
-    const id = b.dataset.node;
+  const betreten = (id) => {
     run.pos = id;
     run.path.push(id);
     run.stats.rooms = (run.stats.rooms ?? 0) + 1;
     run.pending = id;
     save();
     enterRoom(nodes[id]);
+  };
+  app().querySelectorAll('.mnode.open').forEach((b) => b.addEventListener('click', () => {
+    const id = b.dataset.node;
+    const typ = nodes[id].typ;
+    const info = ROOM_INFO[typ];
+    game.meta.raeume ??= [];
+    if (game.meta.raeume.includes(typ) || !info?.info) { betreten(id); return; }
+    // Beim ersten Mal: kurz sagen, was dort passiert
+    const { el, close } = modal(`<h2>${info.icon} ${esc(info.name)}${nodes[id].forge ? ` <small class="tag">${FORGE_LEVEL[nodes[id].forge] === 'schwer' ? '★★ schwer' : '★ leicht'}</small>` : ''}</h2>
+      <p>${esc(info.info)}</p>
+      <div class="row"><button class="btn ok">Hineingehen</button><button class="btn secondary anders">Anderen Raum wählen</button></div>`);
+    el.querySelector('.ok').addEventListener('click', () => { game.meta.raeume.push(typ); save(); close(); betreten(id); });
+    el.querySelector('.anders').addEventListener('click', () => close());
   }));
   // zur aktuellen Ebene scrollen
   const target = app().querySelector('.mnode.open') ?? app().querySelector('.mnode.here');
@@ -327,6 +348,25 @@ function weiterInWelt(ziel, titel) {
   el.querySelector('.ok').addEventListener('click', () => { close(); showMap(); });
 }
 
+/** Story nach dem Übungskampf: Die Labyrinthkönigin verhext die Figur und zieht sie ins Labyrinth. */
+function fluchDerKoenigin(ziel) {
+  const run = game.run;
+  const w = WORLDS[ziel];
+  newRun(run.hero, { seedCode: run.seedCode, stufe: run.stufe ?? 0, act: w.level, world: ziel });
+  const neu = [...new Set(w.startdeck)].filter((id) => CARDS[id]?.set === w.set);
+  const { el, close } = modal(`<div class="fluch">
+      <div class="fluch-bild">${enemySprite('labkoenigin')}</div>
+      <h2>Die Labyrinthkönigin</h2>
+      <p>Kaum ist die Übungspuppe gefallen, wird es dunkel auf der Lichtung. Eine Gestalt tritt aus dem Nebel.</p>
+      <p class="sagt">„Funke und Schutz? Damit kommst du in meinem Labyrinth nicht weit.“</p>
+      <p>${w.fluchtext}</p>
+      <ul class="fluch-karten">${neu.map((id) => `<li><b>${esc(CARDS[id].name)}</b> – ${esc(CARDS[id].text.split('. ')[0].replace(/\.$/, ''))}.</li>`).join('')}</ul>
+      <p class="sagt">„Finde den Weg zu mir – wenn du kannst.“</p>
+      <p>Der Boden gibt nach. Du landest im <b>${w.icon} ${esc(w.name)}</b>.</p>
+      <button class="btn big ok">Ins Labyrinth</button></div>`, { wide: true });
+  el.querySelector('.ok').addEventListener('click', () => { close(); showMap(); });
+}
+
 function enterPendingOrMap() {
   const run = game.run;
   if (run.pending) enterRoom(run.map.nodes[run.pending]);
@@ -339,7 +379,11 @@ function roomDone() {
   save();
   if (run.pos === 'boss') {
     const m = game.meta;
-    if (run.world && run.world !== 'haupt' && WORLDS[run.world].weiter) { weiterInWelt(WORLDS[run.world].weiter, '🔥 Aufgewärmt!'); return; }
+    if (run.world && run.world !== 'haupt' && WORLDS[run.world].weiter) {
+      if (WORLDS[run.world].fluch) fluchDerKoenigin(WORLDS[run.world].weiter);
+      else weiterInWelt(WORLDS[run.world].weiter, '🔥 Aufgewärmt!');
+      return;
+    }
     if (run.world && run.world !== 'haupt') {
       if (!m.worldsDone.includes(run.world)) m.worldsDone.push(run.world);
       save();
@@ -411,7 +455,7 @@ function runOver(won) {
   save();
   topbar();
   app().innerHTML = `<div class="title-screen">
-    <h1>${won ? '♛ Pythonia ist bezwungen!' : 'Der Run ist vorbei'}</h1>
+    <h1>${won ? (run.world === 'labyrinth' ? '♛ Die Labyrinthkönigin ist bezwungen!' : '♛ Pythonia ist bezwungen!') : 'Der Run ist vorbei'}</h1>
     <p class="sub">${won ? (run.world && run.world !== 'haupt' ? `${esc(WORLDS[run.world].name)} ist geschafft!` : `Du hast Akt ${run.act} geschafft! Auf der Weltkarte geht es weiter, sobald der nächste Akt fertig ist.`) : `Du bist in Akt ${run.act ?? 1} gefallen. Kein Run ist verschwendet: Du bekommst trotzdem Talentpunkte.`}</p>
     <p>+${points} Talentpunkt${points === 1 ? '' : 'e'}${!won && run.elitesWon ? ` (1 + ${run.elitesWon} für Elite-Siege)` : ''}</p>
     <p class="hint">${run.stats?.rooms ?? run.path.length} ${(run.stats?.rooms ?? run.path.length) === 1 ? 'Raum' : 'Räume'} geschafft · Level ${run.level} · ${run.forgesDone.length} Schmieden gelöst${run.seedCode ? ` · Klassen-Code <b>${esc(run.seedCode)}</b>` : ''}${run.stufe ? ` · Stufe ${run.stufe}` : ''}</p>

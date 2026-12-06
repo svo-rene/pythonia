@@ -2,7 +2,7 @@
 import { ENEMIES, ENCOUNTERS, BUGS, BUG_BY_NAME, HEROES, RELICS, RULES, ZEIT_PRO_ZUG, WORLDS } from './data.js';
 import { relicCode, showRelics, unlockAchievement } from './relics.js';
 import { explainCode } from './explain.js';
-import { tutorialSeen, tutorialCombat, tutorialAct2, tutorialBuilds, tutorialAct3, tutorialAct4, tutorialLabyrinth, tutorialLabBoss } from './tutorial.js';
+import { tutorialSeen, tutorialCombat, tutorialAct2, tutorialBuilds, tutorialAct3, tutorialAct4, tutorialLabyrinth, tutorialLabBoss, tutorialLabVorher } from './tutorial.js';
 import { heroSprite, enemySprite } from './sprites.js';
 import { cardFx, enemyFx } from './fx.js';
 import { game, save, shuffle, rng, cardDef, hasTalent, hasSkill, makeCard } from './state.js';
@@ -41,8 +41,9 @@ export function startCombat(encId, kind, done) {
     maxEnergie: 3,
     shown: { player: null, enemies: [] },   // zuletzt gezeigte Lebenswerte (für Treffer-Effekte)
   };
-  if (kind === 'boss' || (kind === 'elite' && (run.stufe ?? 0) >= 2)) {
-    const keys = Object.keys(RULES);
+  if (run.world !== 'aufwaermen' && (kind === 'boss' || (kind === 'elite' && (run.stufe ?? 0) >= 2))) {
+    const imLab = run.world === 'labyrinth';
+    const keys = Object.keys(RULES).filter((k) => (imLab ? ['kurz_teuer', 'staerke_null'].includes(k) : !RULES[k].nurWelt));
     C.rule = keys[Math.floor(rng() * keys.length)];
   }
   C.kristalle = [];    // Akt 2: Kristall-Liste, bleibt während des Kampfs erhalten
@@ -68,6 +69,7 @@ export function startCombat(encId, kind, done) {
     // Übungswelt: eigene Einführung, die Akt-Einführungen der Hauptwelt passen hier nicht
     if (!tutorialSeen('kampf') || !tutorialSeen('labyrinth')) setTimeout(tutorialLabyrinth, 400);
     else if (C.enemies.some((e) => e.boss) && !tutorialSeen('labboss')) setTimeout(tutorialLabBoss, 400);
+    else if (C.enemies.some((e) => 'vorher' in e.mem) && !tutorialSeen('labvorher')) setTimeout(tutorialLabVorher, 400);
   } else if (!tutorialSeen('kampf')) setTimeout(tutorialCombat, 400);
   else if ((run.act ?? 1) >= 4 && !tutorialSeen('akt4')) setTimeout(tutorialAct4, 400);
   else if ((run.act ?? 1) >= 3 && !tutorialSeen('akt3')) setTimeout(tutorialAct3, 400);
@@ -80,7 +82,23 @@ function makeEnemy(id) {
   const e = ENEMIES[id];
   const stufe = game.run.stufe ?? 0;
   const hp = Math.round(e.hp * (stufe >= 1 ? 1.15 : 1) * (e.boss && stufe >= 5 ? 1.25 : 1));
-  return { id, name: e.name, hp, maxHp: hp, code: e.code, mem: JSON.parse(JSON.stringify(e.mem ?? {})), st: { brand: 0, schwach: 0, verwundbar: 0, frost: 0 }, intent: null, boss: e.boss, elite: e.elite, teilt: e.teilt };
+  const mem = JSON.parse(JSON.stringify(e.mem ?? {}));
+  if ('vorher' in mem) mem.vorher = hp;   // Gegner, die sich ihr Leben vom letzten Zug merken
+  return { id, name: e.name, hp, maxHp: hp, code: e.code, mem, st: { brand: 0, schwach: 0, verwundbar: 0, frost: 0 }, intent: null, boss: e.boss, elite: e.elite, teilt: e.teilt, phasen: e.phasen, phase: 0 };
+}
+
+/** Gegner mit Phasen (Labyrinthkönigin): Fällt sein Leben unter eine Grenze, bekommt er neuen Code. */
+function phasenWechsel() {
+  for (const e of C.enemies) {
+    if (!e.phasen || e.hp <= 0) continue;
+    const faktor = e.maxHp / ENEMIES[e.id].hp;   // Grenzen wachsen mit der Prüfungsstufe mit
+    let p = e.phase;
+    while (p < e.phasen.length && e.hp <= e.phasen[p].unter * faktor) p++;
+    if (p === e.phase) continue;
+    e.phase = p;
+    e.code = e.phasen[p - 1].code;
+    toast(`♛ <b>${esc(e.name)}</b> verwandelt sich! Ihr Code hat sich geändert – lies ihn neu.`, 'bad');
+  }
 }
 
 /** Ruft alle Relikte eines Zeitpunkts auf, in der Reihenfolge des Spielers. Jedes sieht die Werte nach dem vorigen. */
@@ -118,9 +136,10 @@ const cardByUid = (uid) => game.run.deck.find((c) => c.uid === uid);
 function cardCost(def) {
   if (def.cost === 'X') return 0;
   let c = def.cost;
-  const lines = def.code.split('\n').filter((l) => l.trim()).length;
+  const lines = def.code.split('\n').filter((l) => l.trim() && !l.trim().startsWith('#')).length;   // Kommentare zählen nicht
   if (C?.rule === 'if_teuer' && /\bif\b/.test(def.code)) c += 1;
   if (C?.rule === 'lang_teuer' && lines > 2) c += 1;
+  if (C?.rule === 'kurz_teuer' && lines <= 2) c += 1;
   return c;
 }
 const alive = () => C.enemies.filter((e) => e.hp > 0);
@@ -206,7 +225,9 @@ function fixTarget() {
 
 // ---------- Gegner ----------
 function enemyVars(e) {
-  return { mein_leben: e.hp, leben: game.run.hp, block: C.block, ...(game.run.act >= 2 ? { kristalle: [...C.kristalle] } : {}), ...e.mem };
+  // energie = was dir am Zugende übrig bleibt (nur für Gegner, deren Code es liest)
+  const mitEnergie = /\benergie\b/.test(e.code) ? { energie: C.energie } : {};
+  return { mein_leben: e.hp, leben: game.run.hp, block: C.block, ...mitEnergie, ...(game.run.act >= 2 ? { kristalle: [...C.kristalle] } : {}), ...e.mem };
 }
 
 // Gleicher Startwert für Absicht und echten Zug: Würfelt ein Gegner, zeigt die Absicht den echten Wurf.
@@ -215,6 +236,7 @@ const fmtVal = (v) => (Array.isArray(v) ? `[${v.join(', ')}]` : String(v));
 
 /** Absicht vorab berechnen (Probelauf mit dem aktuellen Zustand). */
 function updateIntents() {
+  phasenWechsel();
   for (const e of C.enemies) {
     if (e.hp <= 0) { e.intent = null; continue; }
     if (e.st.frost >= 5) { e.intent = { dmg: 0, summary: '❄ erstarrt: setzt diesen Zug aus' }; continue; }
@@ -230,7 +252,7 @@ function updateIntents() {
     for (const k of Object.keys(e.mem)) {
       if (k === 'fluch') { if (v.fluch) parts.push(`🐞 legt „${v.fluch}“ in dein Deck`); continue; }
       if (k === 'beschwoere') { if (v.beschwoere && ENEMIES[v.beschwoere]) parts.push(`🛠 baut: ${ENEMIES[v.beschwoere].name}`); continue; }
-      if (k !== 'runde' && JSON.stringify(v[k]) !== JSON.stringify(start[k])) parts.push(`▲ ${k} wird ${fmtVal(v[k])}`);
+      if (k !== 'runde' && k !== 'vorher' && JSON.stringify(v[k]) !== JSON.stringify(start[k])) parts.push(`▲ ${k} wird ${fmtVal(v[k])}`);
     }
     if (start.kristalle && JSON.stringify(v.kristalle) !== JSON.stringify(start.kristalle)) parts.push('💎 verändert deine Kristalle');
     e.intent = { dmg, summary: parts.join(' · ') || 'nichts' };
@@ -730,7 +752,7 @@ function render() {
       + (e.st.schwach ? `<span class="stat schwach" title="Schwach: macht 25 % weniger Schaden (noch ${e.st.schwach} Züge)">💧 ${e.st.schwach}</span>` : '')
       + (e.st.frost ? `<span class="stat frost" title="Frost: ab 5 erstarrt der Gegner und setzt einen Zug aus">❄ ${e.st.frost}/5</span>` : '')
       + (e.st.verwundbar ? `<span class="stat verwundbar" title="Verwundbar: nimmt 50 % mehr Schaden (noch ${e.st.verwundbar} Züge)">🎯 ${e.st.verwundbar}</span>` : '');
-    // Welt mit verdecktem Boss: dessen Absicht steht nur im Code, auch mit Lesehilfe
+    // Welt mit verdecktem Boss (bossVerdeckt): dessen Absicht steht nur im Code, auch mit Lesehilfe
     const zeige = lese && !(e.boss && weltDef()?.bossVerdeckt);
     return `<div class="fighter foe ${targeted ? 'targeted' : ''} ${dead ? 'dead' : ''} ${acting ? 'acting' : ''} ${e.boss ? 'boss' : ''} ${hit.cls}" data-target="${i}">
       <div class="over">

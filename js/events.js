@@ -1,6 +1,6 @@
 // ?-Räume: kurze Code-Rätsel (Code im Kopf verfolgen) und kleine Entscheidungen wie bei Slay the Spire.
 import { CARDS, RIDDLES, CHOICE_EVENTS, WORLDS } from './data.js';
-import { game, save, rng, pick, makeCard, conceptUnlocked } from './state.js';
+import { game, save, rng, pick, makeCard, conceptUnlocked, kannVerbessern, verbessere } from './state.js';
 import { runPy } from './natter.js';
 import { app, esc, codeView, varsView, toast } from './ui.js';
 import { chooseCard, cardPool, addExp } from './rooms.js';
@@ -80,7 +80,7 @@ function showSolution(r, res, answer, right, done) {
 
 function riddleReward(done) {
   const run = game.run;
-  const upgradable = run.deck.filter((c) => !c.up && CARDS[c.id]?.up);
+  const upgradable = run.deck.filter(kannVerbessern);
   app().innerHTML = `<div class="room event"><h2>Belohnung</h2><div class="choices">
     <div class="choice" data-c="gold"><div class="choice-title">💰 30 Gold</div></div>
     <div class="choice ${upgradable.length ? '' : 'disabled'}" data-c="up"><div class="choice-title">⬆ Karte verbessern</div><p>Wie am Rastplatz.</p></div>
@@ -89,7 +89,7 @@ function riddleReward(done) {
   app().querySelector('[data-c="gold"]').addEventListener('click', () => { run.gold += 30; save(); done(); });
   app().querySelector('[data-c="up"]').addEventListener('click', () => {
     if (!upgradable.length) return;
-    chooseCard('Welche Karte verbessern? Links vorher, rechts nachher.', upgradable, (card) => { card.up = true; save(); done(); }, { showUp: true });
+    chooseCard('Welche Karte verbessern? Links vorher, rechts nachher.', upgradable, (card) => { verbessere(card); save(); done(); }, { showUp: true });
   });
   app().querySelector('[data-c="relic"]').addEventListener('click', () => offerRelic(2, done));
 }

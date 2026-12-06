@@ -239,14 +239,15 @@ export const MAP_COLS = 5;
 export const FORGE_LEVEL = { vergeltung: 'leicht', trommelfeuer: 'leicht', aderlass: 'schwer', flaechenbrand: 'schwer' };
 
 export const ROOM_INFO = {
-  kampf: { name: 'Kampf', icon: '⚔' },
-  elite: { name: 'Elite', icon: '☠' },
-  schmiede: { name: 'Schmiede', icon: '⚒' },
-  debug: { name: 'Debug-Raum', icon: '🐞' },
-  haendler: { name: 'Händler', icon: '⚖' },
-  rast: { name: 'Rastplatz', icon: '🔥' },
-  raetsel: { name: 'Rätsel', icon: '?' },
-  boss: { name: 'Boss', icon: '♛' },
+  // info: kurze Erklärung, die beim ersten Antippen einer Raumart erscheint (und in der Legende)
+  kampf: { name: 'Kampf', icon: '⚔', info: 'Ein normaler Kampf. Nach dem Sieg darfst du eine neue Karte nehmen.' },
+  elite: { name: 'Elite', icon: '☠', info: 'Ein besonders starker Gegner. Gefährlich, aber die Belohnung ist besser.' },
+  schmiede: { name: 'Schmiede', icon: '⚒', info: 'Hier baust du selbst eine neue Karte: Codezeilen in die richtige Reihenfolge bringen (★) oder den Code selbst schreiben (★★).' },
+  debug: { name: 'Debug-Raum', icon: '🐞', info: 'Eine Karte ist kaputt. Findest du den Fehler im Code, bekommst du sie repariert und stärker.' },
+  haendler: { name: 'Händler', icon: '⚖', info: 'Hier gibst du Gold aus: Karten kaufen, Karten verbessern oder entfernen, Leben heilen.' },
+  rast: { name: 'Rastplatz', icon: '🔥', info: 'Ausruhen: Leben heilen oder eine Karte verbessern.' },
+  raetsel: { name: 'Rätsel', icon: '?', info: 'Ein Code-Rätsel: Sag voraus, welchen Wert eine Variable am Ende hat. Stimmt es, gibt es eine Belohnung.' },
+  boss: { name: 'Boss', icon: '♛', info: 'Der Endgegner dieser Welt.' },
 };
 
 export const EXP_PER_LEVEL = 50;
@@ -397,6 +398,7 @@ Object.assign(RELICS, {
 export const RULES = {
   staerke_null: { name: 'Kraftlos', code: 'staerke = 0  # vor jeder Karte', text: 'Deine Karten sehen staerke immer als 0. Stärke, die du aufbaust, bleibt trotzdem erhalten.' },
   if_teuer: { name: 'Verzweigungssteuer', code: 'if "if" in karte:\n    kosten += 1', text: 'Karten mit if kosten 1 Energie mehr.' },
+  kurz_teuer: { name: 'Fluch der Abkürzung', code: 'if zeilen <= 2:\n    kosten += 1', text: 'Karten mit höchstens 2 Zeilen Code kosten 1 Energie mehr. Abkürzungen gibt es im Labyrinth nicht.', nurWelt: 'labyrinth' },
   lang_teuer: { name: 'Kurz fassen!', code: 'if zeilen > 2:\n    kosten += 1', text: 'Karten mit mehr als 2 Zeilen Code kosten 1 Energie mehr.' },
 };
 
@@ -1258,24 +1260,97 @@ Object.assign(CARDS, {
     code: BESTE(2, 'hafen'),
     text: 'Sucht die stärkste Tour mit höchstens 9 Kraft. Der Leuchtturm wäre zu weit (10), am besten ist Hafen → Markt → Kirche = 7. Doppelt: 14 Schaden.',
     up: { code: BESTE(3, 'hafen'), text: 'Dreifach: 21 Schaden.' } },
+  // Kombi-Karten: Wer den Code der Gegner und den eigenen Zug genau liest, holt viel mehr heraus
+  umweg: { set: 'backtracking', act: 3, name: 'Umweg', cost: 1, concept: 'backtracking', type: 'angriff', target: true,
+    code: '# Greift der Gegner gerade nicht an,\n# kommst du über einen Umweg von hinten\nif ziel_angriff == 0:\n    ziel_leben -= 15\nelse:\n    ziel_leben -= 4',
+    text: 'Plant der Gegner in dieser Runde keinen Angriff, trifft der Umweg mit 15 Schaden, sonst nur mit 4. Lies vorher den Code des Gegners!',
+    up: { code: '# Greift der Gegner gerade nicht an,\n# kommst du über einen Umweg von hinten\nif ziel_angriff == 0:\n    ziel_leben -= 20\nelse:\n    ziel_leben -= 5', text: '20 Schaden, wenn der Gegner nicht angreift, sonst 5.' } },
+  abzweigung: { set: 'backtracking', act: 3, name: 'Abzweigung', cost: 0, concept: 'backtracking', type: 'angriff', target: true,
+    code: '# Zuschlagen genau an der Abzweigung:\n# erst nach den richtigen Schritten\nif energie == 1:\n    ziel_leben -= 9\nelse:\n    ziel_leben -= 1',
+    text: 'Hast du beim Ausspielen genau noch 1 Energie, trifft sie mit 9 Schaden, sonst mit 1. Die Reihenfolge deiner Karten entscheidet.',
+    up: { code: '# Zuschlagen genau an der Abzweigung:\n# erst nach den richtigen Schritten\nif energie == 1:\n    ziel_leben -= 13\nelse:\n    ziel_leben -= 1', text: 'Mit genau 1 Energie: 13 Schaden.' } },
   fluchtweg: { set: 'backtracking', act: 3, name: 'Fluchtweg', cost: 0, concept: 'backtracking', type: 'skill',
     code: FLUCHT('len(weg) + 2'),
     text: 'Sucht den Weg zum Ausgang. An der Wache ist eine Sackgasse: zurück! Beim ersten Treffer hört die Suche auf (True). In weg steht dann der Fluchtweg: 4 Orte + 2 = 6 Block.',
     up: { code: FLUCHT('2 * len(weg)'), text: '2 Block pro Ort auf dem Fluchtweg: 8 Block.' } },
 });
 
+// ---------- Upgrades +2 und +3 der Labyrinth-Karten: neuer Code statt nur größerer Zahlen ----------
+// ENDE ersetzt die letzte Zeile (die Wirkung) durch neue Zeilen.
+const ENDE = (code, ...zeilen) => code.split('\n').slice(0, -1).concat(zeilen).join('\n');
+const UMKEHR_ZAEHLT = (kopf, faktor) => UMKEHR_WEGE + '\numkehr = []\n' + kopf + 'def suche(ort, summe):\n    summe = summe + kraft[ort]\n    if summe > grenze:\n        # Sackgasse früh erkannt: umkehren\n        umkehr.append(ort)\n        return\n    if wege[ort] == []:\n        treffer.append(summe)\n    for nach in wege[ort]:\n        suche(nach, summe)\nsuche("Tor", 0)\nziel_leben -= ' + faktor + ' * sum(treffer) + ' + (faktor === '2' ? '6' : '8') + ' * len(umkehr)';
+Object.assign(CARDS.wegsucher, {
+  up2: { code: ENDE(WEGSUCHER(5), '# Jede gefundene Tour trifft einen anderen Gegner', 'i = 0', 'for t in treffer:', '    gegner_leben[i % len(gegner_leben)] -= t', '    i += 1'),
+    text: 'Jede gefundene Tour trifft einen anderen Gegner (7 und 5). Gibt es nur einen Gegner, treffen ihn beide: 12.' },
+  up3: { code: ENDE(WEGSUCHER(5), '# Alle Touren zusammen treffen jeden Gegner', 'for i in range(len(gegner_leben)):', '    gegner_leben[i] -= sum(treffer)'),
+    text: 'Alle Touren zusammen (7 + 5 = 12) treffen jeden Gegner.' },
+});
+Object.assign(CARDS.rueckzug, {
+  up2: { code: ENDE(RUECKZUG(3), 'block += 3 * len(zurueck)', '# Wer zurückgeht, schlägt im Vorbeigehen zu', 'ziel_leben -= len(zurueck)'),
+    text: '12 Block, und jedes Zurückgehen trifft im Vorbeigehen mit 1: 4 Schaden.' },
+  up3: { code: ENDE(RUECKZUG(3), '# Greift das Ziel an? Dann schützen, sonst zurückschlagen', 'if ziel_angriff > 0:', '    block += 4 * len(zurueck)', 'else:', '    ziel_leben -= 4 * len(zurueck)'),
+    text: 'Greift das Ziel gerade an, gibt es 16 Block. Sonst trifft der Rückzug mit 16 Schaden.' },
+});
+Object.assign(CARDS.fluchtweg, {
+  up2: { code: ENDE(FLUCHT('2 * len(weg)'), 'block += 2 * len(weg)', '# Auf dem Fluchtweg findest du eine Karte', 'ziehe(1)'),
+    text: '8 Block, und du ziehst 1 Karte.' },
+  up3: { code: ENDE(FLUCHT('2 * len(weg)'), 'block += 2 * len(weg)', '# Je kürzer der Fluchtweg, desto mehr Karten', 'ziehe(6 - len(weg))'),
+    text: '8 Block, und du ziehst 6 − Länge des Fluchtwegs Karten: 6 − 4 = 2.' },
+});
+Object.assign(CARDS.umkehr, {
+  up2: { name: 'Frühe Umkehr', code: UMKEHR_ZAEHLT('grenze = 5\n', '2'),
+    text: 'Zählt jede früh erkannte Sackgasse: Wege treffen doppelt (8), jede Umkehr mit 6 dazu: 14.' },
+  up3: { name: 'Frühe Umkehr', code: UMKEHR_ZAEHLT('grenze = int(input("Wie viel Kraft darf ein Weg haben? (3-8)"))\n', '1'),
+    eingabe: { var: 'grenze', min: 3, max: 8 },
+    text: 'Du wählst die Grenze. Jeder gefundene Weg trifft mit seiner Kraft, jede Umkehr mit 8. Welche Grenze ist am besten? Rechne es am Baum aus.' },
+});
+Object.assign(CARDS.bestetour, {
+  up2: { code: ENDE(BESTE(3, 'hafen'), 'tour = beste("Hafen", 0)', 'ziel_leben -= 3 * tour', '# Die Kraft der Tour schützt dich auch', 'block += tour'),
+    text: 'Dreifach: 21 Schaden, und die Kraft der Tour (7) gibt dir Block.' },
+  up3: { code: ENDE(BESTE(3, 'hafen'), 'tour = beste("Hafen", 0)', '# Die beste Tour trifft jeden Gegner', 'for i in range(len(gegner_leben)):', '    gegner_leben[i] -= 3 * tour'),
+    text: 'Die beste Tour trifft jeden Gegner dreifach: 21 Schaden.' },
+});
+Object.assign(CARDS.umweg, {
+  up2: { code: '# Jeder Gegner, der gerade nicht angreift,\n# wird über einen Umweg von hinten getroffen\nfor i in range(len(gegner_leben)):\n    if gegner_angriff[i] == 0:\n        gegner_leben[i] -= 15\n    else:\n        gegner_leben[i] -= 4',
+    text: 'Prüft jeden Gegner einzeln: Wer gerade nicht angreift, bekommt 15 Schaden, die anderen 4.' },
+  up3: { code: '# Jeder Gegner, der gerade nicht angreift,\n# wird über einen Umweg von hinten getroffen\nfor i in range(len(gegner_leben)):\n    if gegner_angriff[i] == 0:\n        gegner_leben[i] -= 20\n    else:\n        gegner_leben[i] -= 6',
+    text: 'Prüft jeden Gegner einzeln: Wer gerade nicht angreift, bekommt 20 Schaden, die anderen 6.' },
+});
+Object.assign(CARDS.abzweigung, {
+  up2: { code: '# Zuschlagen genau an der Abzweigung:\n# erst nach den richtigen Schritten\nif energie == 1:\n    ziel_leben -= 13\nelif energie == 0:\n    # Sackgasse: zurück und decken\n    block += 6\nelse:\n    ziel_leben -= 1',
+    text: 'Genau 1 Energie: 13 Schaden. Keine Energie mehr: 6 Block. Sonst 1 Schaden.' },
+  up3: { code: '# An jeder ungeraden Abzweigung zuschlagen\nif energie % 2 == 1:\n    ziel_leben -= 13\nelse:\n    block += 6',
+    text: 'Ungerade Energie (1 oder 3): 13 Schaden. Gerade Energie: 6 Block.' },
+});
+
+// Labyrinthkönigin: drei Fassungen ihres Codes. Jede Phase bringt genau eine neue Regel.
+const KOENIGIN_JAGD = (phase, grenze) => DICT('wege', { Thron: ['Ost', 'West'], Ost: ['Gruft', 'Turm'], West: ['Brunnen'], Brunnen: ['Grotte'], Gruft: [], Turm: [], Grotte: [] }) + '\n'
+  + DICT('kraft', { Thron: 0, Ost: 3, West: 4, Gruft: 3, Turm: 5, Brunnen: 5, Grotte: 2 }, 3)
+  + `\n# Phase ${phase}\ntreffer = []\nrunde += 1\ngrenze = ${grenze}\ndef jagd(ort, summe):\n    summe = summe + kraft[ort]\n    if summe > grenze:\n        return\n    if wege[ort] == []:\n        treffer.append(summe)\n    for nach in wege[ort]:\n        jagd(nach, summe)\njagd("Thron", 0)\n`;
+const KOENIGIN = [
+  KOENIGIN_JAGD(1, 8) + 'if runde % 2 == 0:\n    leben -= sum(treffer)',
+  KOENIGIN_JAGD(2, 8) + 'if runde % 2 == 1:\n    # Sie lauert und greift nicht an\n    if block > 0:\n        mein_leben += 10 * len(treffer)\nelse:\n    leben -= sum(treffer)',
+  KOENIGIN_JAGD(3, 11) + 'if runde % 2 == 1:\n    # Sie lauert und greift nicht an\n    if block > 0:\n        mein_leben += 10 * len(treffer)\nelse:\n    leben -= sum(treffer)\n    # energie: was dir am Ende deines Zugs übrig bleibt\n    if energie == 0:\n        leben -= 5',
+];
+
 Object.assign(ENEMIES, {
-  irrlicht: { name: 'Irrlicht', hp: 28,
-    code: DICT('wege', { A: ['B', 'C'], B: [], C: ['D'], D: [] }, 2) + '\n' + DICT('kraft', { A: 1, B: 2, C: 1, D: 2 }, 4) + '\ntreffer = []\ndef irr(ort, summe):\n    summe = summe + kraft[ort]\n    if summe > 6:\n        return\n    if wege[ort] == []:\n        treffer.append(summe)\n    for nach in wege[ort]:\n        irr(nach, summe)\nirr("A", 0)\nleben -= sum(treffer)' },
-  pfadspinne: { name: 'Pfadspinne', hp: 34,
-    code: DICT('wege', { N: ['O', 'S'], O: ['W'], S: [], W: [] }, 2) + '\nweg = []\nlaengen = []\ndef spinne(ort):\n    weg.append(ort)\n    laengen.append(len(weg))\n    for nach in wege[ort]:\n        spinne(nach)\n    weg.pop()\nspinne("N")\nleben -= 2 * max(laengen)' },
-  labwaechter: { name: 'Labyrinthwächter', hp: 44, mem: { runde: 0 },
-    code: DICT('wege', { A: ['B', 'C'], B: ['D'], C: [], D: [] }, 2) + '\n' + DICT('kraft', { A: 0, B: 4, C: 6, D: 3 }, 4) + '\nrunde += 1\ndef angriff(ort, summe):\n    summe = summe + kraft[ort]\n    if summe > 4 + runde:\n        return 0\n    gross = summe\n    for nach in wege[ort]:\n        wert = angriff(nach, summe)\n        if wert > gross:\n            gross = wert\n    return gross\nleben -= angriff("A", 0)' },
-  minotaurus: { name: 'Der Minotaurus', hp: 85, elite: true, mem: { weg: [] },
+  irrlicht: { name: 'Höhlenfledermaus', hp: 45,
+    code: DICT('wege', { A: ['B', 'C'], B: [], C: ['D'], D: [] }, 2) + '\n' + DICT('kraft', { A: 1, B: 2, C: 1, D: 2 }, 4) + '\ntreffer = []\ndef flug(ort, summe):\n    summe = summe + kraft[ort]\n    if summe > 6:\n        return\n    if wege[ort] == []:\n        treffer.append(summe)\n    for nach in wege[ort]:\n        flug(nach, summe)\nflug("A", 0)\nleben -= sum(treffer) + 4' },
+  pfadspinne: { name: 'Pfadbiene', hp: 50,
+    code: DICT('wege', { N: ['O', 'S'], O: ['W'], S: [], W: [] }, 2) + '\nweg = []\nlaengen = []\ndef schwirre(ort):\n    weg.append(ort)\n    laengen.append(len(weg))\n    for nach in wege[ort]:\n        schwirre(nach)\n    weg.pop()\nschwirre("N")\nleben -= 2 * max(laengen) + 4' },
+  labwaechter: { name: 'Labyrinthwächter', hp: 60, mem: { runde: 0 },
+    code: DICT('wege', { A: ['B', 'C'], B: ['D'], C: [], D: [] }, 2) + '\n' + DICT('kraft', { A: 0, B: 4, C: 6, D: 3 }, 4) + '\nrunde += 1\ndef angriff(ort, summe):\n    summe = summe + kraft[ort]\n    if summe > 4 + runde:\n        return 0\n    gross = summe\n    for nach in wege[ort]:\n        wert = angriff(nach, summe)\n        if wert > gross:\n            gross = wert\n    return gross\nleben -= angriff("A", 0) + 3' },
+  minotaurus: { name: 'Der Gladiator', hp: 130, elite: true, mem: { weg: [] },
     code: '# Er geht nie zurück (kein pop):\n# Sein weg wird jede Runde länger!\n' + DICT('wege', { Eingang: ['Links', 'Rechts'], Links: [], Rechts: [] }) + '\ndef renne(ort):\n    weg.append(ort)\n    for nach in wege[ort]:\n        renne(nach)\nrenne("Eingang")\nleben -= len(weg) + 2' },
-  labkoenigin: { name: 'Die Labyrinthkönigin', hp: 110, boss: true, mem: { runde: 0 },
-    code: DICT('wege', { Thron: ['Ost', 'West'], Ost: ['Gruft', 'Turm'], West: ['Brunnen'], Brunnen: ['Grotte'], Gruft: [], Turm: [], Grotte: [] }) + '\n'
-      + DICT('kraft', { Thron: 0, Ost: 3, West: 4, Gruft: 3, Turm: 5, Brunnen: 5, Grotte: 2 }, 3) + '\ntreffer = []\nrunde += 1\ndef jagd(ort, summe):\n    summe = summe + kraft[ort]\n    if summe > 4 + 2 * runde:\n        return\n    if wege[ort] == []:\n        treffer.append(summe)\n    for nach in wege[ort]:\n        jagd(nach, summe)\njagd("Thron", 0)\nif runde % 2 == 1:\n    if block > 0:\n        mein_leben += 12 * len(treffer)\nelse:\n    leben -= sum(treffer)' },
+  // Kombi-Gegner: vorher = eigenes Leben am Ende des letzten Gegnerzugs (wird beim Kampfstart gesetzt)
+  spiegelirrlicht: { name: 'Spiegelfledermaus', hp: 60, mem: { vorher: 60 },
+    code: '# vorher: mein Leben nach meinem letzten Zug\nverlust = vorher - mein_leben\nvorher = mein_leben\n# Geraden Schaden werfe ich zur Hälfte zurück\nif verlust > 0 and verlust % 2 == 0:\n    leben -= verlust // 2\nelse:\n    leben -= 6' },
+  verirrter: { name: 'Der Verirrte', hp: 60, mem: { vorher: 60 },
+    code: '# vorher: mein Leben nach meinem letzten Zug\nverlust = vorher - mein_leben\nif verlust == 0:\n    # Niemand hält ihn auf:\n    # Er irrt tiefer ins Labyrinth\n    mein_leben -= 12\nvorher = mein_leben\nleben -= 5' },
+  labkoenigin: { name: 'Die Labyrinthkönigin', hp: 240, boss: true, mem: { runde: 0 },
+    // Mit jeder Phase bekommt sie neuen Code (Grenzen gelten für 240 Leben und werden mit der Prüfungsstufe mitskaliert)
+    code: KOENIGIN[0],
+    phasen: [{ unter: 160, code: KOENIGIN[1] }, { unter: 80, code: KOENIGIN[2] }] },
 });
 Object.assign(ENCOUNTERS, {
   irrlicht: ['irrlicht'],
@@ -1285,6 +1360,9 @@ Object.assign(ENCOUNTERS, {
   waechter_irrlicht: ['labwaechter', 'irrlicht'],
   minotaurus: ['minotaurus'],
   labboss: ['labkoenigin'],
+  spiegel: ['spiegelirrlicht'],
+  spiegel_verirrt: ['spiegelirrlicht', 'verirrter'],
+  verirrt_waechter: ['verirrter', 'labwaechter'],
 });
 
 const SPURENLESER = (mitPop) => [LAB_WEGE, 'weg = []', 'treffer = []',
@@ -1352,20 +1430,22 @@ Object.assign(RIDDLES, {
 });
 
 const LAB_PLAN = [
+  // Die ersten beiden Räume sind auf jedem Weg Kämpfe; Schmiede, Händler und Co. kommen erst danach
   { typ: 'kampf', pool: ['irrlicht', 'spinne'] },
-  { zufall: { kampf: 2, raetsel: 2 }, pool: ['irrlicht', 'spinne', 'labwaechter'] },
-  { zufall: { schmiede: 2, kampf: 1 }, pool: ['spinne', 'labwaechter'], forges: ['touren_legen'] },
-  { zufall: { debug: 2, kampf: 1, rast: 1 }, pool: ['irrlicht_spinne', 'labwaechter'] },
-  { zufall: { kampf: 2, elite: 1, raetsel: 1 }, pool: ['irrlicht_spinne', 'waechter_irrlicht'], elite: 'minotaurus' },
-  { zufall: { schmiede: 2, haendler: 1, raetsel: 1 }, forges: ['beste_tour'] },
-  { zufall: { kampf: 2, elite: 1 }, pool: ['waechter_irrlicht', 'irrlicht_spinne'], elite: 'minotaurus' },
+  { typ: 'kampf', pool: ['irrlicht', 'spinne', 'labwaechter'] },
+  { zufall: { schmiede: 2, raetsel: 1, kampf: 1 }, pool: ['spinne', 'labwaechter', 'spiegel'], forges: ['touren_legen'] },
+  { zufall: { debug: 2, kampf: 1, haendler: 1 }, pool: ['irrlicht_spinne', 'spiegel', 'verirrt_waechter'] },
+  { zufall: { kampf: 2, elite: 1, raetsel: 1 }, pool: ['waechter_irrlicht', 'spiegel_verirrt'], elite: 'minotaurus' },
+  { zufall: { schmiede: 2, haendler: 1, rast: 1 }, forges: ['beste_tour'] },
+  { zufall: { kampf: 2, elite: 1 }, pool: ['spiegel_verirrt', 'verirrt_waechter', 'waechter_irrlicht'], elite: 'minotaurus' },
   { typ: 'rast' },
 ];
-WORLDS.labyrinth = { name: 'Das Wegelabyrinth', icon: '🧭', nach: 3, level: 3, set: 'backtracking', plan: LAB_PLAN, boss: 'labboss', bossVerdeckt: true, ohneKristalle: true, ohneBlockRelikte: true,
+WORLDS.labyrinth = { name: 'Das Wegelabyrinth', icon: '🧭', nach: 3, level: 3, set: 'backtracking', plan: LAB_PLAN, boss: 'labboss', ohneKristalle: true, ohneBlockRelikte: true,
   nurLink: true, nurSet: true, zeit: 130, tempo: 0.5, bug: 'vergessener_rueckweg', raetselKonzept: 'backtracking',
   startdeck: ['funke', 'funke', 'schutz', 'schutz', 'wegsucher', 'wegsucher', 'rueckzug', 'fluchtweg', 'umkehr'],
   text: 'Alles hier sucht Wege: prüfen, hingehen, weitergehen, zurückgehen. Deine Karten, die Gegner, die Schmiede und die Rätsel – überall steckt Backtracking.',
-  intro: 'Hier sucht alles Wege: deine Karten, die Gegner, die Schmiede und die Rätsel. Immer nach dem Muster prüfen → hingehen (append) → weitergehen → zurückgehen (pop). Pro Zug hast du 130 Rechenschritte ⏱. Und die Königin am Ende verrät nicht, was sie vorhat: Ihren Code musst du selbst lesen.' };
+  intro: 'Auf einer ruhigen Lichtung übst du mit Funke und Schutz. Doch die Labyrinthkönigin hat dich schon entdeckt: Ihr Fluch verwandelt deine Zauber in Wegzauber und zieht dich in ihr Labyrinth. Dort sucht alles Wege, immer nach dem Muster prüfen → hingehen (append) → weitergehen → zurückgehen (pop). Und die Königin verändert sich im Kampf: Wird sie schwächer, bekommt ihr Code eine neue Regel. Lies ihn dann jedes Mal neu.',
+  fluchtext: 'Deine Zauber verwandeln sich. Nur zwei Funken und zwei Schutz bleiben dir, alles andere sind jetzt <b>Wegzauber</b>: Sie probieren Wege aus – prüfen, hingehen (<code>append</code>), weitergehen, zurückgehen (<code>pop</code>).<br>Und die Zeit läuft gegen dich ⏱: Pro Zug darf dein Code nur noch 130 Rechenschritte machen. Wer früh prüft und aus Sackgassen sofort umkehrt, spart Zeit.' };
 
 // ---------- Vorwelt zum Wegelabyrinth: Aufwärmen (überspringbar) ----------
 // Zwei kurze Kämpfe mit Einsteigerkarten, damit man die Bedienung kennt. Danach geht es mit derselben Figur ins Labyrinth.
@@ -1376,7 +1456,8 @@ Object.assign(ENEMIES, {
     code: 'runde += 1\nif runde % 2 == 1:\n    leben -= 3\nelse:\n    leben -= 9' },
 });
 Object.assign(ENCOUNTERS, { uebung: ['uebungspuppe'], uebungsboss: ['strohgolem'] });
-WORLDS.aufwaermen = { name: 'Aufwärmen', icon: '🔥', nach: 1, level: 1, plan: [{ typ: 'kampf', pool: ['uebung'] }], boss: 'uebungsboss',
-  nurLink: true, ohneBelohnung: true, weiter: 'labyrinth',
+WORLDS.aufwaermen = { name: 'Die Lichtung', icon: '🌲', nach: 1, level: 1, plan: [], boss: 'uebung',
+  // direkt: keine Karte, sofort der eine Übungskampf; fluch: danach verhext die Königin die Figur (statt „Aufgewärmt!“)
+  nurLink: true, ohneBelohnung: true, weiter: 'labyrinth', direkt: true, fluch: true,
   startdeck: ['funke', 'funke', 'funke', 'funke', 'schutz', 'schutz', 'schutz'],
-  text: 'Zwei kurze Übungskämpfe mit Funke und Schutz. Danach geht es ins Wegelabyrinth.' };
+  text: 'Ein Übungskampf mit Funke und Schutz, mit Einführung. Danach geht es ins Wegelabyrinth.' };

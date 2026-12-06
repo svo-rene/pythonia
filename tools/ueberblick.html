@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Pythonia – Wegelabyrinth: Überblick für Lehrkräfte</title>
+<style>
+@import url("https://fonts.googleapis.com/css2?family=PT+Sans:wght@400;700&display=swap");
+:root{--schiefer:#5c6e77;--gruen:#a9c14f;--gelb:#eab84c;--linie:#cfd6da;--hell:#f3f5f6}
+*{box-sizing:border-box}
+body{font-family:"PT Sans",Calibri,Arial,sans-serif;color:#1f2a30;margin:0;padding:18px 22px;font-size:14px;line-height:1.4}
+h1{font-size:22px;margin:0 0 2px;color:var(--schiefer)}
+.kopf{color:var(--schiefer);margin-bottom:14px;border-bottom:3px solid var(--gruen);padding-bottom:6px}
+h2{font-size:18px;color:var(--schiefer);margin:22px 0 6px;border-bottom:2px solid var(--gelb);padding-bottom:3px}
+h3{font-size:15px;color:var(--schiefer);margin:12px 0 4px}
+p{margin:0 0 5px}
+ul,ol{margin:2px 0 5px;padding-left:17px} li{margin:1px 0}
+table{width:100%;border-collapse:collapse;table-layout:fixed;margin:4px 0 8px}
+th{background:var(--schiefer);color:#fff;text-align:left;padding:5px 7px;font-size:13.5px}
+td{border-bottom:1px solid var(--linie);vertical-align:top;padding:6px 7px}
+tr:nth-child(even) td{background:#fafbfb}
+pre{font-family:Consolas,"Courier New",monospace;font-size:11px;background:var(--hell);border-left:3px solid var(--gruen);padding:5px 7px;margin:2px 0;white-space:pre-wrap;line-height:1.28}
+code{font-family:Consolas,monospace;background:var(--hell);padding:0 3px;font-size:.95em}
+.kniff{background:#fdf6e6;border-left:4px solid var(--gelb);padding:4px 7px;margin:4px 0}
+.kniff b:first-child{color:#8a6212}
+.hinweis{background:#eef4f7;border-left:4px solid var(--schiefer);padding:5px 8px;margin:4px 0 8px}
+.klein{font-size:12.5px;color:#4a5a62}
+.stufen td{padding:3px 6px;font-size:12.5px}
+@page{size:A4 landscape;margin:9mm}
+details{margin-top:3px} summary{cursor:pointer}
+@media print{details>pre{display:block}body{padding:0;font-size:12px} pre{font-size:9.5px} tr{break-inside:avoid} h2,h3{break-after:avoid}}
+</style>
+</head>
+<body>
+<div id="inhalt">Lädt …</div>
+<script type="module">
+import { CARDS, ENEMIES, ENCOUNTERS, WORLDS, RULES, ROOM_INFO, HEROES, RELICS, FORGES, BUGS } from '../js/data.js';
+import { cardDef, kannVerbessern } from '../js/state.js';
+import { runPy, loadNatter } from '../js/natter.js';
+await loadNatter();
+
+const W = WORLDS.labyrinth;
+const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const pre = (c) => `<pre>${esc(c)}</pre>`;
+const lauf = (code, vars) => runPy(code, vars, { trace: false }).vars;
+
+// ---------- Kartenwirkung je Stufe ----------
+// Probelauf: Ziel und zwei Gegner mit je 100 Leben; der erste Gegner greift nicht an, der zweite schon.
+const basis = { ziel_leben: 100, block: 0, energie: 2, ziel_angriff: 6, leben: 50, max_leben: 60, staerke: 0, gegner_leben: [100, 100], gegner_angriff: [0, 6] };
+const EINGABE = /^(\s*)(\w+) = int\(input\(.*\)\)\s*$/m;
+function wirkung(code, extra = {}, def = {}) {
+  if (def.eingabe) {
+    const t = [];
+    for (let x = def.eingabe.min; x <= def.eingabe.max; x++) t.push(`${x}: ${wirkung(code.replace(EINGABE, `$1$2 = ${x}`), extra)}`);
+    return `Eingabe ${def.eingabe.var} → ${t.join(' | ')}`;
+  }
+  let gezogen = 0;
+  const v = runPy(code, { ...basis, ...extra }, { trace: false, natives: { ziehe: (n) => { gezogen += Number(n) || 0; } } }).vars;
+  const t = [];
+  const dmg = 100 - (v.ziel_leben ?? 100);
+  if (dmg) t.push(`${dmg} Schaden`);
+  const g = (v.gegner_leben ?? [100, 100]).map((x) => 100 - x);
+  if (g.some((x) => x)) t.push(`Gegner 1 / 2: ${g.join(' / ')} Schaden`);
+  if (v.block) t.push(`${v.block} Block`);
+  const heil = (v.leben ?? 50) - 50;
+  if (heil) t.push(`${heil > 0 ? '+' : ''}${heil} Leben`);
+  if (gezogen) t.push(`${gezogen} ${gezogen === 1 ? 'Karte' : 'Karten'} ziehen`);
+  return t.join(', ') || '–';
+}
+const FAELLE = {
+  umweg: [['Ziel greift nicht an', { ziel_angriff: 0 }], ['Ziel greift an', { ziel_angriff: 6 }]],
+  abzweigung: [['1 Energie', { energie: 1 }], ['0 Energie', { energie: 0 }], ['2 Energie', { energie: 2 }]],
+  rueckzug: [['Ziel greift nicht an', { ziel_angriff: 0 }], ['Ziel greift an', { ziel_angriff: 6 }]],
+};
+function stufenTabelle(id) {
+  const zeilen = [];
+  for (let u = 0; u <= 3; u++) {
+    if (u > 0 && !kannVerbessern({ id, up: u - 1 })) break;
+    const d = cardDef({ id, up: u });
+    const faelle = FAELLE[id] ?? [['', {}]];
+    const neuerCode = u >= 2 && CARDS[id]['up' + u];
+    zeilen.push(`<tr><td><b>${esc(d.name)}</b>${neuerCode ? ' <span class="klein">(neuer Code)</span>' : ''}${u > 0 ? `<br><span class="klein">${esc(d.text)}</span>` : ''}</td><td>${(() => { const w = faelle.map(([n, x]) => [n, wirkung(d.code, x, d)]); return new Set(w.map((x) => x[1])).size === 1 ? w[0][1] : w.map(([n, x]) => `${n ? `${n}: ` : ''}${x}`).join('<br>'); })()}${neuerCode ? `<details open><summary class="klein">Code +${u}</summary>${pre(d.code)}</details>` : ''}</td></tr>`);
+  }
+  return `<table class="stufen"><colgroup><col style="width:45%"><col></colgroup>${zeilen.join('')}</table>`;
+}
+
+const KARTEN_KNIFF = {
+  funke: 'Kurz und billig – aber im Labyrinth trifft die Sonderregel „Fluch der Abkürzung“ genau solche Karten.',
+  schutz: 'Block bei der Königin nur in Angriffsrunden: In Lauerrunden heilt sie sich, wenn du Block hast.',
+  wegsucher: 'Grundkarte für Backtracking: prüfen (Summe > 8 → return), weitergehen, Wegende zählen.',
+  rueckzug: 'Zählt jedes Zurückgehen (pop) und gibt dafür Block – zeigt, wie oft Backtracking zurückgeht.',
+  umkehr: 'Die späte Prüfung läuft auch in den zu teuren Gang und braucht viele Rechenschritte (⏱). Das Upgrade „Frühe Umkehr“ prüft sofort.',
+  bestetour: 'Optimierung: merkt sich die beste gültige Tour. Teuer (2 Energie), aber stark.',
+  umweg: 'Kombi: Wer den Gegnercode liest, spielt Umweg in Runden ohne Angriff (z. B. Lauerrunden der Königin) – dann 15 statt 4.',
+  abzweigung: 'Kombi: Kostet 0. Nur mit genau 1 Energie stark – also als letzte Karte vor dem Zugende, wenn noch 1 Energie übrig ist. Passt zur Königin (0 Energie wird bestraft).',
+  fluchtweg: 'Suche mit Abbruch beim ersten Treffer (return True). Der Block hängt an der Länge des gefundenen Wegs.',
+};
+const GEGNER_INFO = {
+  irrlicht: 'Sucht alle Wege ab A, bricht ab, sobald die Summe über 6 steigt, und trifft mit der Summe aller Wegenden + 4.',
+  pfadspinne: 'Läuft alle Wege ab und merkt sich die Länge des Wegs an jedem Ort. Trifft mit 2 × längster Weg + 4.',
+  labwaechter: 'Sucht den stärksten Weg unter einer Grenze, die jede Runde um 1 steigt. Trifft mit diesem Wert + 3.',
+  minotaurus: 'Vergisst pop: Sein weg bleibt zwischen den Runden stehen und wächst jede Runde um 3. Elite.',
+  spiegelirrlicht: 'Merkt sich ihr Leben vom letzten Zug. War der Schaden deines ganzen Zugs gerade, wirft sie die Hälfte zurück, sonst trifft sie mit 6.',
+  verirrter: 'Trifft immer mit 5. Hat ihn in deinem Zug niemand getroffen, verliert er selbst 12 Leben.',
+  labkoenigin: 'Boss mit drei Phasen. Ihre Absicht ist sichtbar und ändert sich mit jeder Karte, die du spielst. Fällt ihr Leben unter 160 und unter 80, bekommt sie neuen Code mit genau einer neuen Regel (Meldung: „verwandelt sich – lies ihn neu“).',
+};
+const GEGNER_KNIFF = {
+  spiegelirrlicht: 'Mach den Schaden pro Zug ungerade – z. B. eine Abzweigung (1 Schaden) dazu oder eine Karte weglassen.',
+  verirrter: 'Nicht angreifen! Erst den anderen Gegner besiegen, der Verirrte verliert solange 12 pro Runde von selbst.',
+  minotaurus: 'Schnell besiegen: Sein Schaden wächst jede Runde (5, 8, 11, 14 …).',
+  labkoenigin: 'Ungerade Runden: kein Angriff → voll angreifen (Umweg 15!), ab Phase 2 keinen Block aufbauen, sonst heilt sie. Gerade Runden: blocken, ab Phase 3 dabei 1 Energie übrig lassen.',
+};
+
+function gegnerWerte(id) {
+  const e = ENEMIES[id];
+  const mem = JSON.parse(JSON.stringify(e.mem ?? {}));
+  if ('vorher' in mem) mem.vorher = e.hp;
+  if (id === 'spiegelirrlicht') {
+    const f = (v) => 50 - lauf(e.code, { ...mem, mein_leben: e.hp - v, leben: 50 }).leben;
+    return `20 Schaden bekommen → ${f(20)} zurück | 21 Schaden → ${f(21)} | nichts → ${f(0)}`;
+  }
+  if (id === 'verirrter') {
+    const v0 = lauf(e.code, { ...mem, mein_leben: e.hp, leben: 50 });
+    return `nicht getroffen: trifft ${50 - v0.leben}, verliert selbst ${e.hp - v0.mein_leben} | getroffen: trifft ${50 - v0.leben}, verliert nichts selbst`;
+  }
+  if (id === 'labkoenigin') {
+    const z = [];
+    const codes = [e.code, ...e.phasen.map((ph) => ph.code)];
+    for (const [phase, ml, c] of [['Phase 1 (240 bis 161 LP)', 240, codes[0]], ['Phase 2 (160 bis 81 LP)', 120, codes[1]], ['Phase 3 (ab 80 LP)', 60, codes[2]]]) {
+      const lauer = lauf(c, { runde: 0, block: 5, energie: 1, leben: 50, mein_leben: ml });
+      const jagd1 = lauf(c, { runde: 1, block: 0, energie: 1, leben: 50, mein_leben: ml });
+      const jagd0 = lauf(c, { runde: 1, block: 0, energie: 0, leben: 50, mein_leben: ml });
+      z.push(`<li><b>${phase}:</b> Lauerrunde mit Block → heilt ${lauer.mein_leben - ml} | Angriffsrunde → ${50 - jagd1.leben} Schaden (mit 0 Energie ${50 - jagd0.leben})</li>`);
+    }
+    return `<ul>${z.join('')}</ul>`;
+  }
+  const folge = [];
+  let m = { ...mem };
+  for (let r = 0; r < 4; r++) {
+    const v = lauf(e.code, { ...m, mein_leben: e.hp, leben: 50, block: 0 });
+    folge.push(50 - v.leben);
+    for (const k of Object.keys(m)) if (v[k] !== undefined) m[k] = v[k];
+  }
+  return `Schaden in Runde 1–4: ${folge.join(', ')}`;
+}
+
+const gegnerIds = ['irrlicht', 'pfadspinne', 'labwaechter', 'spiegelirrlicht', 'verirrter', 'minotaurus', 'labkoenigin'];
+const name = (enc) => (ENCOUNTERS[enc] ?? []).map((g) => ENEMIES[g].name).join(' + ');
+const plan = W.plan.map((s, i) => {
+  const typen = s.typ ? ROOM_INFO[s.typ]?.name ?? s.typ : Object.entries(s.zufall).map(([t, n]) => `${ROOM_INFO[t]?.name ?? t}${n > 1 ? ` (${n}×)` : ''}`).join(', ');
+  const pool = (s.pool ?? []).map(name).join(' | ');
+  return `<tr><td><b>${i + 1}</b></td><td>${esc(typen)}</td><td>${esc(pool)}${s.elite ? `<br>Elite: ${esc(name(s.elite))}` : ''}${s.forges ? `<br>Schmiede: ${s.forges.map((f) => esc(FORGES[f].titel)).join(', ')}` : ''}</td></tr>`;
+}).join('') + `<tr><td><b>Boss</b></td><td>${esc(ENEMIES.labkoenigin.name)}</td><td>drei Phasen, Code ändert sich</td></tr>`;
+
+const kartenIds = [...new Set(['funke', 'schutz', ...W.startdeck, ...Object.keys(CARDS).filter((k) => CARDS[k].set === W.set)])];
+const karten = kartenIds.map((id) => {
+  const c = CARDS[id];
+  const imStart = W.startdeck.filter((x) => x === id).length;
+  return `<tr><td><b>${esc(c.name)}</b><br><span class="klein">${c.cost} Energie | ${c.type === 'skill' ? 'Fertigkeit' : 'Angriff'}${imStart ? ` | ${imStart}× im Startdeck` : ' | Belohnung/Händler'}</span><p class="klein">${esc(c.text)}</p></td><td>${pre(c.code)}</td><td>${stufenTabelle(id)}<div class="kniff"><b>Kniff:</b> ${esc(KARTEN_KNIFF[id] ?? '')}</div></td></tr>`;
+}).join('');
+
+// Phasen-Gegner: Phase 1 ganz, danach nur der Teil, der sich ändert
+function phasenCode(e) {
+  const teil = (c) => { const z = c.split('\n'); const g = z.find((l) => l.startsWith('grenze')); const ab = z.findIndex((l) => l.startsWith('jagd(')); return [g, '...', ...z.slice(ab + 1)].join('\n'); };
+  return `<b>Phase 1</b>${pre(e.code)}` + e.phasen.map((ph, i) => `<b>Phase ${i + 2}</b> (ab ${ph.unter} Leben, Rest wie Phase 1)${pre(teil(ph.code))}`).join('');
+}
+const gegner = gegnerIds.map((id) => {
+  const e = ENEMIES[id];
+  return `<tr><td><b>${esc(e.name)}</b><br><span class="klein">${e.hp} Leben${e.elite ? ' | Elite' : ''}${e.boss ? ' | Boss' : ''}</span><p>${esc(GEGNER_INFO[id])}</p><p class="klein">${gegnerWerte(id)}</p>${GEGNER_KNIFF[id] ? `<div class="kniff"><b>Kniff:</b> ${esc(GEGNER_KNIFF[id])}</div>` : ''}</td><td>${e.phasen ? phasenCode(e) : pre(e.code)}</td></tr>`;
+}).join('');
+
+const schmiede = Object.entries(FORGES).filter(([k]) => W.plan.some((s) => (s.forges ?? []).includes(k))).map(([k, f]) => `<li><b>${esc(f.titel)}</b> (${f.stufe === 'leicht' ? '★ Zeilen ordnen' : '★★ selbst schreiben'}) → Karte <b>${esc(f.karte?.name)}</b>: ${esc(f.karte?.text)}</li>`).join('');
+const bug = BUGS[W.bug];
+const helden = Object.entries(HEROES).filter(([, h]) => !h.advanced).map(([, h]) => `<li><b>${esc(h.name)}</b> (${h.hp} Leben + Stufenbonus): ${esc(h.text)} Relikt: ${esc(RELICS[h.relic]?.name ?? h.relic)} (${esc({ kampf_start: 'bei Kampfbeginn', zug_start: 'zu Zugbeginn', zug_ende: 'am Zugende', kampf_ende: 'am Kampfende' }[RELICS[h.relic]?.hook] ?? RELICS[h.relic]?.hook ?? '')}: <code>${esc((RELICS[h.relic]?.code ?? '').split('\n').join(' | '))}</code>)</li>`).join('');
+const regeln = ['kurz_teuer', 'staerke_null'].map((r) => `<li><b>${esc(RULES[r].name)}:</b> ${esc(RULES[r].text)} <code>${esc(RULES[r].code.replace('\n', ' '))}</code></li>`).join('');
+const raeume = Object.entries(ROOM_INFO).map(([, r]) => `<li><b>${esc(r.icon ?? '')} ${esc(r.name)}:</b> ${esc(r.info)}</li>`).join('');
+
+document.getElementById('inhalt').innerHTML = `
+<div class="kopf"><h1>Pythonia – Das Wegelabyrinth</h1>Überblick für Lehrkräfte | LK Informatik 12, 3.6b Backtracking | Adresse für Lernende: <b>svo-rene.github.io/pythonia/?welt=labyrinth</b></div>
+
+<h2>Worum es geht</h2>
+<p>${esc(W.text)}</p>
+<ul>
+<li><b>Lichtung (Einführung):</b> „Abenteuer beginnen“ startet mit einem Übungskampf mit Funke und Schutz und erklärt die Bedienung. Wer schon spielen kann, nimmt „Einführung überspringen“.</li>
+<li><b>Fluch der Königin:</b> Nach dem Übungskampf verwandelt die Labyrinthkönigin die Karten in Wegzauber (Backtracking-Karten) und zieht die Figur ins Labyrinth. Neu ist die Uhr ⏱: Pro Zug darf der Code nur ${W.zeit} Rechenschritte machen. Wer früh prüft und aus Sackgassen sofort umkehrt, spart Zeit.</li>
+<li><b>Labyrinth:</b> Der Weg ist frei wählbar. Die ersten beiden Räume sind immer Kämpfe, danach folgen Schmiede, Händler, Rätsel, Debug-Raum und Rastplatz. Beim ersten Antippen eines Raumsymbols erscheint eine kurze Erklärung.</li>
+<li><b>Code lesen lohnt sich:</b> Fast jeder Gegner und jede Karte sucht Wege mit dem Muster prüfen → hingehen (append) → weitergehen → zurückgehen (pop). Mehrere Gegner und Karten haben Bedingungen, die man nur durch Lesen ausnutzt (Kniffe unten).</li>
+</ul>
+<div class="hinweis"><b>Schwierigkeit:</b> Die Königin ist bewusst schwer. Mit dem Testbot geprüft: Ein schwacher Codeleser scheitert meist schon im Labyrinth, ein guter verliert meist knapp an der Königin, nur wer sehr gut liest und plant, gewinnt. Mit Talentpunkten aus früheren Läufen wird man nach und nach stärker.</div>
+
+<h2>Die Karte (8 Stationen + Boss)</h2>
+<table><colgroup><col style="width:7%"><col style="width:33%"><col></colgroup><tr><th>Station</th><th>Mögliche Räume</th><th>Gegner (einer davon) / Schmiede</th></tr>${plan}</table>
+
+<h2>Räume</h2><ul>${raeume}</ul>
+
+<h2>Karten</h2>
+<p>Upgrades am Rastplatz, beim Händler oder durch Ereignisse: bis zu <b>+3</b>. Die Backtracking-Karten bekommen bei +2 und +3 <b>neuen Code</b> (mehrere Gegner treffen, Karten ziehen, selbst eine Grenze wählen, je nach Absicht des Gegners blocken oder angreifen). Funke und Schutz werden nur stärker (6 → 9 → 12 → 15). Die Wirkung ist mit einem Probelauf berechnet: Ziel und zwei Gegner mit je 100 Leben, Gegner 1 greift nicht an, Gegner 2 schon.</p>
+<table><colgroup><col style="width:26%"><col style="width:38%"><col></colgroup><tr><th>Karte</th><th>Code</th><th>Wirkung je Stufe und Kniff</th></tr>${karten}</table>
+<h3>Schmiede (Karten selbst bauen)</h3><ul>${schmiede}</ul>
+<h3>Debug-Raum: Bug-Karte „${esc(bug.name)}“</h3>
+<p>${esc(bug.text)} Wer den Fehler findet (fehlendes <code>pop</code>), bekommt die Karte <b>${esc(bug.repariert?.name)}</b>: ${esc(bug.repariert?.text)}</p>
+${pre(bug.code)}
+
+<h2>Gegner</h2>
+<table><colgroup><col style="width:44%"><col></colgroup><tr><th>Gegner und was er tut</th><th>Code</th></tr>${gegner}</table>
+
+<h2>Sonderregeln (Boss immer, Elite ab Prüfungsstufe 2)</h2>
+<ul>${regeln}</ul>
+<p class="klein">Im Labyrinth gibt es bewusst keine Regel, die lange Karten oder if verteuert – sonst würden genau die Backtracking-Karten bestraft. Kommentarzeilen zählen nicht als Codezeilen.</p>
+
+<h2>Figuren</h2>
+<ul>${helden}</ul>
+<p class="klein">Im Labyrinth ersetzt der Fluch das normale Startdeck der Figur. Figur, Leben und Relikt bleiben.</p>
+`;
+document.title = 'Pythonia – Wegelabyrinth: Überblick';
+window.FERTIG = true;
+</script>
+</body>
+</html>

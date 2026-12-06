@@ -1,6 +1,6 @@
 // Räume außerhalb des Kampfs: Schmiede, Debug-Raum, Händler, Rastplatz, Belohnung, Level-up.
 import { CARDS, BUGS, FORGES, CONCEPTS, RUN_SKILLS, EXP_PER_LEVEL, EVOLUTIONS, HEROES, BUILDS, WORLDS } from './data.js';
-import { game, save, shuffle, pick, rng, cardDef, hasTalent, makeCard, conceptUnlocked, noteBook } from './state.js';
+import { game, save, shuffle, pick, rng, cardDef, hasTalent, makeCard, conceptUnlocked, noteBook, worldDef, kannVerbessern, verbessere, naechsteStufe } from './state.js';
 import { relicPool, relicView, gainRelic, offerRelic, unlockAchievement } from './relics.js';
 import { tutorialForge, tutorialDebug, tutorialShop, tutorialRest, tutorialReward } from './tutorial.js';
 import { runTests, checkCode, runPy } from './natter.js';
@@ -335,16 +335,18 @@ export function shopRoom(done) {
   const offers = shuffle(cardPool()).slice(0, 3).map((id) => ({ id, price: 40 + Math.floor(rng() * 4) * 10, sold: false }));
   const relics = shuffle(relicPool()).slice(0, 2).map((id) => ({ id, price: 70 + Math.floor(rng() * 3) * 10, sold: false }));
   const upPrice = 45;
+  // Übungswelten mit eigenem Kartensatz (Wegelabyrinth): keine Konzepte aus dem Hauptspiel anbieten
+  const ohneKonzepte = !!worldDef(run).nurSet;
   let healed = false;
   const render = () => {
     const removePrice = 50 + 25 * run.removeCount;
     const locked = Object.entries(CONCEPTS).filter(([k, c]) => !c.start && c.price > 0 && (c.act ?? 1) <= (run.act ?? 1) && !conceptUnlocked(k));
     app().innerHTML = `<div class="room shop">
       <h2>⚖ Händler <small class="tag">💰 ${run.gold} Gold</small></h2>
-      <div class="panel-title">Python-Konzepte (dauerhaft)</div>
+      ${ohneKonzepte ? '' : `<div class="panel-title">Python-Konzepte (dauerhaft)</div>
       <div class="offers">${locked.map(([k, c]) => `<div class="offer">
         <b>${esc(c.name)}</b><p class="hint small">Schaltet neue Karten frei und erlaubt ${esc(c.name)} beim freien Schreiben in der Schmiede.</p>
-        <button class="btn" data-concept="${k}" ${run.gold >= c.price ? '' : 'disabled'}>${c.price} Gold</button></div>`).join('') || '<p class="hint">Alle Konzepte dieses Akts gelernt.</p>'}</div>
+        <button class="btn" data-concept="${k}" ${run.gold >= c.price ? '' : 'disabled'}>${c.price} Gold</button></div>`).join('') || '<p class="hint">Alle Konzepte dieses Akts gelernt.</p>'}</div>`}
       <div class="panel-title">Karten</div>
       <div class="offers cards">${offers.map((o, i) => o.sold ? '<div class="offer sold">verkauft</div>' : `<div class="offer">${cardView(CARDS[o.id], { lesehilfe: lese() })}
         <button class="btn" data-buy="${i}" ${run.gold >= o.price ? '' : 'disabled'}>${o.price} Gold</button></div>`).join('')}</div>
@@ -355,7 +357,7 @@ export function shopRoom(done) {
       <div class="row">
         <button class="btn secondary remove" ${run.gold >= removePrice ? '' : 'disabled'}>Karte entfernen (${removePrice} Gold)</button>
         <button class="btn secondary heal" ${run.gold >= 30 && !healed ? '' : 'disabled'}>15 Leben heilen (30 Gold)</button>
-        <button class="btn secondary upgrade" ${run.gold >= upPrice && run.deck.some((c) => !c.up && CARDS[c.id]?.up) ? '' : 'disabled'}>Karte verbessern (${upPrice} Gold)</button>
+        <button class="btn secondary upgrade" ${run.gold >= upPrice && run.deck.some(kannVerbessern) ? '' : 'disabled'}>Karte verbessern (${upPrice} Gold)</button>
       </div>
       <div class="row"><button class="btn leave">Weiter</button></div></div>`;
     const el = app();
@@ -377,10 +379,10 @@ export function shopRoom(done) {
       render();
     }));
     el.querySelector('.upgrade').addEventListener('click', () => {
-      const upgradable = run.deck.filter((c) => !c.up && CARDS[c.id]?.up);
+      const upgradable = run.deck.filter(kannVerbessern);
       chooseCard('Welche Karte verbessern? Links vorher, rechts nachher.', upgradable, (card) => {
         run.gold -= upPrice;
-        card.up = true;
+        verbessere(card);
         save();
         render();
       }, { showUp: true });
@@ -402,7 +404,7 @@ export function shopRoom(done) {
     el.querySelector('.leave').addEventListener('click', () => done());
   };
   render();
-  tutorialShop();
+  tutorialShop(ohneKonzepte);
 }
 
 /** Ein Konzept wird erst nach einer kurzen Nachverfolgungsaufgabe freigeschaltet; bezahlt wird nur bei Erfolg. */
@@ -446,7 +448,7 @@ export function chooseCard(title, cards, onPick, { showUp = false } = {}) {
     <div class="card-grid">${cards.map((c, i) => {
       const def = cardDef(c);
       if (!showUp) return `<div data-i="${i}">${cardView(def, { lesehilfe: lese() })}</div>`;
-      const upDef = cardDef({ ...c, up: true });
+      const upDef = cardDef(naechsteStufe(c));
       return `<div data-i="${i}" class="up-pair">${cardView(def, { lesehilfe: lese() })}<span class="arrow">→</span>${cardView(upDef, { lesehilfe: lese(), cls: 'upgraded' })}</div>`;
     }).join('')}</div>
     <div class="row"><button class="btn secondary cancel">Abbrechen</button></div>`, { wide: true, onClose: () => {} });
@@ -466,7 +468,7 @@ export function availableEvolutions() {
 
 export function restRoom(done) {
   const run = game.run;
-  const upgradable = run.deck.filter((c) => !c.up && (CARDS[c.id]?.up));
+  const upgradable = run.deck.filter(kannVerbessern);
   const heal = (run.stufe ?? 0) >= 4 ? 10 : 15;
   const evos = availableEvolutions();
   app().innerHTML = `<div class="room rest">
@@ -474,7 +476,7 @@ export function restRoom(done) {
     <div class="choices">
       <div class="choice" data-c="heal"><div class="choice-title">Ausruhen</div><p>${heal} Leben heilen.</p></div>
       ${evos.length ? `<div class="choice evo" data-c="evo"><div class="choice-title">✨ Verschmelzen</div><p>${evos.map((k) => EVOLUTIONS[k].zutaten.map((z) => esc(CARDS[z].name)).join(' + ')).join('<br>')}<br>Zwei Karten werden zu einer stärkeren. Den Code baust du selbst.</p></div>` : ''}
-      <div class="choice ${upgradable.length ? '' : 'disabled'}" data-c="up"><div class="choice-title">Karte verbessern</div><p>Ändert den Code einer Karte: aus range(3) wird range(4), aus -= 6 wird -= 9.</p></div>
+      <div class="choice ${upgradable.length ? '' : 'disabled'}" data-c="up"><div class="choice-title">Karte verbessern</div><p>Ändert den Code einer Karte: aus range(3) wird range(4), aus -= 6 wird -= 9. Bis zu dreimal pro Karte (+1, +2, +3).</p></div>
     </div></div>`;
   app().querySelector('[data-c="heal"]').addEventListener('click', () => {
     run.hp = Math.min(run.maxHp, run.hp + heal);
@@ -487,7 +489,7 @@ export function restRoom(done) {
   });
   app().querySelector('[data-c="up"]').addEventListener('click', () => {
     if (!upgradable.length) return;
-    chooseCard('Welche Karte verbessern? Links vorher, rechts nachher.', upgradable, (card) => { card.up = true; done(); }, { showUp: true });
+    chooseCard('Welche Karte verbessern? Links vorher, rechts nachher.', upgradable, (card) => { verbessere(card); done(); }, { showUp: true });
   });
   tutorialRest();
 }

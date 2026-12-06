@@ -146,6 +146,8 @@ const VARIANTEN = {
   labwaechter: ['turmwaechter', 'hue-rotate(90deg)'],
   minotaurus: ['gladiator', 'sepia(0.5) hue-rotate(-20deg) saturate(1.3)'],
   labkoenigin: ['spiegelkoenigin', 'hue-rotate(120deg) saturate(1.2)'],
+  spiegelirrlicht: ['echofledermaus', 'hue-rotate(260deg) saturate(1.6) brightness(1.15)'],
+  verirrter: ['bibliothekar', 'grayscale(0.6) sepia(0.4)'],
   uebungspuppe: ['minigolem', 'sepia(0.6)'],
   strohgolem: ['ruestungsgolem', 'sepia(0.8) saturate(1.4)'],
 };

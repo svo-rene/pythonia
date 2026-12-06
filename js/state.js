@@ -260,9 +260,59 @@ export function reachable() {
 export function cardDef(card) {
   const base = game.run?.custom[card.id] ?? CARDS[card.id] ?? BUGS[card.id];
   if (!base) return { name: '???', cost: 0, code: 'pass', text: '' };
-  if (card.up && base.up) return { ...base, ...base.up, name: base.name + '+' };
+  const stufe = upStufe(card);
+  if (stufe && base.up) {
+    if (stufe === 1) return { ...base, ...base.up, name: base.name + '+' };
+    const eigen = base['up' + stufe];   // eigener Code für diese Stufe (Labyrinth-Karten)
+    if (eigen) return { ...base, ...base.up, eingabe: undefined, ...eigen, name: (eigen.name ?? base.name) + '+' + stufe };
+    const code = hochrechnen(base.code, base.up.code, stufe);
+    if (code) {
+      const [vorher, nachher] = geaenderteZahl(base.up.code, code);
+      return { ...base, ...base.up, code, name: base.name + '+' + stufe,
+        text: `Stufe +${stufe}, stärker als +1: Im Code wird aus ${vorher} jetzt ${nachher}. Lies selbst nach, was das bewirkt.` };
+    }
+    return { ...base, ...base.up, name: base.name + '+' };
+  }
   return base;
 }
+
+// ---------- Upgrade-Stufen +1 bis +3 ----------
+// card.up: true (alte Spielstände) oder 1, 2, 3. Ab +2 werden die Zahlen, die sich von der Grundkarte
+// zu +1 ändern, im gleichen Schritt weitergezählt (range(3) → range(4) → range(5) → range(6)).
+export const MAX_UP = 3;
+export const upStufe = (card) => (card.up === true ? 1 : Number(card.up) || 0);
+
+function hochrechnen(code, upCode, stufe) {
+  if (typeof code !== 'string' || typeof upCode !== 'string') return null;   // Upgrade ändert nur Kosten o. Ä.: nur +1
+  const zahlen = (t) => t.match(/\d+/g) ?? [];
+  const gerippe = (t) => t.replace(/\d+/g, '#');
+  if (gerippe(code) !== gerippe(upCode)) return null;   // Code ändert sich beim Upgrade: nur +1
+  const a = zahlen(code).map(Number);
+  const b = zahlen(upCode).map(Number);
+  if (a.every((x, i) => x === b[i])) return null;
+  if (a.some((x, i) => x + stufe * (b[i] - x) < 0)) return null;   // nichts unter 0 hochrechnen
+  let i = 0;
+  return upCode.replace(/\d+/g, () => { const k = i++; return String(a[k] + stufe * (b[k] - a[k])); });
+}
+
+function geaenderteZahl(upCode, code) {
+  const a = upCode.match(/\d+/g) ?? [];
+  const b = code.match(/\d+/g) ?? [];
+  const i = a.findIndex((x, k) => x !== b[k]);
+  return i < 0 ? ['?', '?'] : [a[i], b[i]];
+}
+
+/** Kann die Karte noch eine Stufe höher? */
+export function kannVerbessern(card) {
+  const base = game.run?.custom[card.id] ?? CARDS[card.id];
+  if (!base?.up) return false;
+  const s = upStufe(card);
+  if (s === 0) return true;
+  return s < MAX_UP && (!!base['up' + (s + 1)] || !!hochrechnen(base.code, base.up.code, s + 1));
+}
+
+export const naechsteStufe = (card) => ({ ...card, up: upStufe(card) + 1 });
+export function verbessere(card) { card.up = upStufe(card) + 1; }
 
 export function conceptUnlocked(c) {
   return game.meta.concepts.includes(c);
