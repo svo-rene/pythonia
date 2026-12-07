@@ -469,7 +469,7 @@ export function availableEvolutions() {
 export function restRoom(done) {
   const run = game.run;
   const upgradable = run.deck.filter(kannVerbessern);
-  const heal = (run.stufe ?? 0) >= 4 ? 10 : 15;
+  const heal = worldDef(run).rastHeilung ?? ((run.stufe ?? 0) >= 4 ? 10 : 15);   // Welten mit starken Gegnern heilen mehr
   const evos = availableEvolutions();
   app().innerHTML = `<div class="room rest">
     <h2>🔥 Rastplatz</h2><p>Du hast ❤ ${run.hp} / ${run.maxHp}. Wähle eins:</p>

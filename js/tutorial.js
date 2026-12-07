@@ -243,7 +243,7 @@ export function tutorialLabyrinth() {
     { neu: true, sel: '.zeit-badge', text: '⏱ <b>Rechenzeit:</b> Dein Code darf pro Zug nur 130 Schritte machen. Jede Karte zeigt oben rechts, wie viele sie braucht. Wer früh prüft, spart Schritte.' },
     { sel: '.end-turn', text: '<b>Block</b> (z. B. von Schutz oder Rückzug) fängt Schaden ab. Wenn du fertig bist: <b>Zug beenden</b>. Dann führt der Gegner seinen Code aus.', click: true },
     { sel: '.side-panel.right', text: 'Jetzt rechnet der Gegner.', until: () => idle() },
-    { sel: '.hand', text: 'Du bist wieder dran, mit neuen Karten und voller Energie. <b>Besiege den Gegner!</b> Leuchtet eine Karte lila, ist das eine 🔮 <b>Eingebung</b>: Sagst du vorher, was sie bewirkt, wirkt sie doppelt.' },
+    { sel: '.hand', text: 'Du bist wieder dran, mit neuen Karten und voller Energie. <b>Besiege den Gegner!</b> Leuchtet eine Karte lila, ist das eine 🔮 <b>Eingebung</b>: Nur Wegzauber leuchten. Sagst du vorher, was die Karte bewirkt, wirkt sie vierfach.' },
   ]));
 }
 

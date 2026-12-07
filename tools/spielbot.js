@@ -8,8 +8,11 @@ import { _debugCombat } from '../js/combat.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // Spielstärke: meister ≈ 9–10 von 10, sehrgut ≈ 8–9 von 10, gut ≈ 7 von 10, schwach ≈ 3 von 10 (liest Code unsicher), schlecht = rein zufällig
-const SKILL = { meister: 0.95, sehrgut: 0.85, gut: 0.7, schwach: 0.3 };
-const gutModus = () => ['gut', 'sehrgut', 'meister'].includes(B.mode);
+// einfach: rechnet sicher, spielt aber nur Karten mit höchstens 2 Zeilen Code (Funke, Schutz) und sagt nie vorher.
+// Damit darf man im Wegelabyrinth nicht weit kommen.
+const SKILL = { meister: 0.95, sehrgut: 0.85, gut: 0.7, schwach: 0.3, einfach: 0.9 };
+const kurz = (def) => def.code.split('\n').filter((l) => l.trim() && !l.trim().startsWith('#')).length <= 2;
+const gutModus = () => ['gut', 'sehrgut', 'meister', 'einfach'].includes(B.mode);
 const sk = () => SKILL[B.mode] ?? 0;
 const smart = () => B.mode in SKILL;
 const chance = (p) => Math.random() < p;
@@ -117,7 +120,8 @@ async function combatTurn() {
   const C = dbg.C;
   if (!C || C.busy || $('.end-turn')?.disabled) return;
   const hand = [...C.hand];
-  const affordable = hand.filter((u) => dbg.cardCost(dbg.cardDef(dbg.cardByUid(u))) <= C.energie && (C.zeit === undefined || dbg.estimateSteps(u) <= C.zeit));
+  const affordable = hand.filter((u) => dbg.cardCost(dbg.cardDef(dbg.cardByUid(u))) <= C.energie && (C.zeit === undefined || dbg.estimateSteps(u) <= C.zeit)
+    && (B.mode !== 'einfach' || kurz(dbg.cardDef(dbg.cardByUid(u)))));
   if (!B.fight) return;
   if (smart()) {
     const k = sk();
@@ -127,6 +131,8 @@ async function combatTurn() {
     // Wer den Gegnercode gelesen hat, wählt das Ziel nach der Wirkung (z. B. den Verirrten in Ruhe lassen)
     const ziele = live.length > 1 && seenHeal() ? live : tgt ? [tgt] : [null];
     let best = null;
+    // Eingebung: Wer vorhersagen will (einmal pro Zug entschieden), rechnet bei der leuchtenden Karte mit doppelter Wirkung
+    if (B.pred?.key !== `${C.turn}` || B.pred.fight !== B.fight) B.pred = { key: `${C.turn}`, fight: B.fight, will: B.mode !== 'einfach' && chance(0.4 + k * 0.6) };
     for (const z of ziele) {
     if (z) C.target = z.i;
     for (const uid of affordable) {
@@ -136,6 +142,9 @@ async function combatTurn() {
         const sim = simulate(dbg, uid, val);
         let s = score(dbg, sim) - (dbg.cardCost(def) === 0 ? 0 : 0.5);
         // Code falsch gelesen: Die Wirkung wird deutlich über- oder unterschätzt
+        // Rekursive Suche nicht verstanden: Die Wirkung wird nur geraten (schwach oft, meister fast nie)
+        if (/def /.test(def.code) && chance((1 - k) * 0.9)) s = Math.random() * 12;
+        if (uid === C.inspired && B.pred.will && s > 0) s *= 1 + (game.run.world === 'labyrinth' ? ({ meister: 0.97, sehrgut: 0.88, gut: 0.65, schwach: 0.25 }[B.mode] ?? 0) * 2 : (k + 0.15) * 0.9);
         if (chance((1 - k) * 0.35)) s *= 0.3 + Math.random() * 1.4;
         s += gauss() * (1 - k) * 6;
         if (!best || s > best.s) best = { uid, val, s, sim, z };
@@ -145,7 +154,7 @@ async function combatTurn() {
     tgt = best?.z ?? tgt;
     if (tgt) { $(`.foe[data-target="${tgt.i}"]`)?.click(); await sleep(30); }
     if (!best || best.s <= 0.5) { B.fight.endTurns++; $('.end-turn').click(); return; }
-    const predict = C.inspired === best.uid && chance(0.4 + k * 0.6) ? best.sim : null;
+    const predict = C.inspired === best.uid && B.pred.will ? best.sim : null;
     await playCard(dbg, best.uid, best.val, predict);
   } else {
     if (!affordable.length || Math.random() < 0.18) { B.fight.endTurns++; $('.end-turn').click(); return; }
@@ -170,7 +179,9 @@ async function playCard(dbg, uid, val, predictSim) {
     else {
       const right = dbg.metricValue(dbg.metricFor(def).key, predictSim.start, predictSim.res.vars);
       // Richtig vorhergesagt: gut meistens, schwach seltener (verrechnet sich um 1 bis 3)
-      B.predValue = chance(sk() + 0.15) ? right : right + rand([-3, -2, -1, 1, 2, 3]);
+      // Im Wegelabyrinth ist jede Vorhersage eine rekursive Suche von Hand: Das schaffen nur starke Spieler sicher
+      const sicher = game.run.world === 'labyrinth' ? ({ meister: 0.97, sehrgut: 0.88, gut: 0.65, schwach: 0.25 }[B.mode] ?? 0) : sk() + 0.15;
+      B.predValue = chance(sicher) ? right : right + rand([-3, -2, -1, 1, 2, 3]);
     }
     B.fight.predictions++;
     $('.sel-bar .predict').click();
@@ -338,7 +349,7 @@ function reward() {
   const run = game.run;
   if (gutModus() || (B.mode === 'schwach' && chance(0.4))) {
     // Wegelabyrinth zuerst: ausgewogen (Block und Schaden), danach die Karten der Hauptwelt
-    const pref = ['rueckzug', 'wegsucher', 'fluchtweg', 'bestetour', 'umkehr', 'salve', 'kettenblitz', 'streustrahl', 'kristallwurf', 'kristall', 'abwaegen', 'konter', 'wut', 'hinrichtung', 'ordnen', 'spitzenstein', 'kraftschub', 'kristallregen', 'schildwall', 'scheibe', 'doppelschlag', 'ueberladung', 'kettenschlag', 'aufladen', 'blutpakt'];
+    const pref = ['aufbruch', 'rueckzug', 'wegsucher', 'bestetour', 'deckung', 'fluchtweg', 'umweg', 'umkehr', 'abzweigung', 'salve', 'kettenblitz', 'streustrahl', 'kristallwurf', 'kristall', 'abwaegen', 'konter', 'wut', 'hinrichtung', 'ordnen', 'spitzenstein', 'kraftschub', 'kristallregen', 'schildwall', 'scheibe', 'doppelschlag', 'ueberladung', 'kettenschlag', 'aufladen', 'blutpakt'];
     const sorted = cards.sort((a, b) => pref.indexOf(a.dataset.id) - pref.indexOf(b.dataset.id));
     if (run.deck.length > 18 || !sorted.length) { log('belohnung', 'übersprungen'); $('.reward .skip').click(); return; }
     log('belohnung', `Karte: ${CARDS[sorted[0].dataset.id].name}`);
@@ -414,11 +425,19 @@ export async function start(mode = 'gut', hero = 'magierin', { builds = null, ac
   location.hash = '';
   document.querySelector('#topbar .brand')?.click();
   await sleep(300);
+  for (let i = 0; i < 40 && !$('[data-a="new"]'); i++) await sleep(150);
   $('[data-a="new"]').click();
   await sleep(300);
   // Direktlink (?welt=…): "Betreten" führt gleich zur Figurenwahl
-  if (!$(`[data-hero="${hero}"]`)) (world ? $(`[data-world="${world}"]`) : $(`[data-act="${act}"]`)).click();
-  await sleep(300);
+  for (let i = 0; i < 40 && !$(`[data-hero="${hero}"]`) && !$('[data-world], [data-act]'); i++) await sleep(150);
+  if (!$(`[data-hero="${hero}"]`)) {
+    // Weltkarte: Ort antippen, dann "Betreten"
+    for (let i = 0; i < 40 && !$('[data-ort]'); i++) await sleep(150);
+    $(`button[data-ort="${world ?? `akt${act}`}"]`)?.click();
+    await sleep(150);
+    $('.wk-los')?.click();
+  }
+  for (let i = 0; i < 40 && !$(`[data-hero="${hero}"]`); i++) await sleep(150);
   $(`[data-hero="${hero}"]`).click();
   log('start', `${mode} mit ${hero}`);
   let lastSig = '';
@@ -436,7 +455,7 @@ export async function start(mode = 'gut', hero = 'magierin', { builds = null, ac
       }
       if (!inCombat && B.fight) {
         const dbg = _debugCombat();
-        Object.assign(B.fight, { hpNachher: game.run?.hp ?? 0, zuege: dbg.C.turn, sieg: (game.run?.hp ?? 0) > 0, dauer: Math.round((Date.now() - B.fight.t) / 1000) });
+        Object.assign(B.fight, { rest: dbg.C.enemies.map((e) => Math.max(0, e.hp)), hpNachher: game.run?.hp ?? 0, zuege: dbg.C.turn, sieg: (game.run?.hp ?? 0) > 0, dauer: Math.round((Date.now() - B.fight.t) / 1000) });
         B.fights.push(B.fight);
         log('kampf', `${B.fight.typ}: ${B.fight.gegner} in ${B.fight.zuege} Zügen, ${B.fight.hpVorher} → ${B.fight.hpNachher} Leben`);
         B.fight = null;

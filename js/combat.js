@@ -22,7 +22,7 @@ export function startCombat(encId, kind, done) {
   const run = game.run;
   C = {
     kind,
-    enemies: ENCOUNTERS[encId].map((id) => makeEnemy(id)),
+    enemies: ENCOUNTERS[encId].map((id, _, alle) => makeEnemy(id, alle.length)),
     rule: null,       // Sonderregel (Boss immer, Elite ab Stufe 2)
     hpStart: run.hp,
     draw: shuffle(run.deck.map((c) => c.uid)),
@@ -78,10 +78,12 @@ export function startCombat(encId, kind, done) {
 }
 
 /** Ein Gegner aus seinem Bauplan in ENEMIES (mit Prüfungsstufe). */
-function makeEnemy(id) {
+function makeEnemy(id, anzahl = 1) {
   const e = ENEMIES[id];
   const stufe = game.run.stufe ?? 0;
-  const hp = Math.round(e.hp * (stufe >= 1 ? 1.15 : 1) * (e.boss && stufe >= 5 ? 1.25 : 1));
+  // Welten mit duoLeben (Wegelabyrinth): Treten mehrere Gegner zusammen an, hat jeder weniger Leben
+  const duo = anzahl > 1 && game.run.world && game.run.world !== 'haupt' ? WORLDS[game.run.world].duoLeben ?? 1 : 1;
+  const hp = Math.round(e.hp * duo * (stufe >= 1 ? 1.15 : 1) * (e.boss && stufe >= 5 ? 1.25 : 1));
   const mem = JSON.parse(JSON.stringify(e.mem ?? {}));
   if ('vorher' in mem) mem.vorher = hp;   // Gegner, die sich ihr Leben vom letzten Zug merken
   return { id, name: e.name, hp, maxHp: hp, code: e.code, mem, st: { brand: 0, schwach: 0, verwundbar: 0, frost: 0 }, intent: null, boss: e.boss, elite: e.elite, teilt: e.teilt, phasen: e.phasen, phase: 0 };
@@ -173,6 +175,9 @@ function allDead() {
 // Welten mit langen Suchen (Wegelabyrinth) spielen die Schritte schneller ab (tempo < 1)
 const weltDef = () => (game.run?.world && game.run.world !== 'haupt' ? WORLDS[game.run.world] : null);
 const weltTempo = () => (game.run?.world && game.run.world !== 'haupt' ? WORLDS[game.run.world].tempo ?? 1 : 1);
+/** Faktor einer richtigen Vorhersage: sonst 2, in Welten mit eingebungMal (Wegelabyrinth) mehr. */
+const eingebungMal = () => (game.run?.world && game.run.world !== 'haupt' ? WORLDS[game.run.world].eingebungMal ?? 2 : 2);
+const malWort = () => ({ 2: 'doppelt', 3: 'dreifach', 4: 'vierfach' }[eingebungMal()] ?? `${eingebungMal()}-fach`);
 const speed = () => ({ schnell: 0.35, turbo: 0.02 }[game.meta.settings.tempo] ?? 1) * weltTempo();   // turbo: nur für den Testbot
 
 function drawCards(n) {
@@ -201,10 +206,12 @@ function startTurn() {
   if (C.turn > 1) C.relicLog = [];
   if (runRelics('zug_start')) updateIntents();
   C.inspired = null;
-  const predictable = C.hand.filter((u) => !/\brandom\b/.test(cardDef(cardByUid(u)).code));
+  // Welten wie das Wegelabyrinth: Eingebung nur auf Karten mit rekursiver Suche (eingebungNur), nicht auf Einzeilern
+  const nur = game.run.world && game.run.world !== 'haupt' ? WORLDS[game.run.world].eingebungNur : null;
+  const predictable = C.hand.filter((u) => { const code = cardDef(cardByUid(u)).code; return !/\brandom\b/.test(code) && (!nur || code.includes(nur)); });
   if (predictable.length && rng() < eingebungChance()) {
     C.inspired = predictable[Math.floor(rng() * predictable.length)];
-    C.message = `${C.message ? `${C.message}<br>` : ""}🔮 <b>Eingebung!</b> ${esc(cardDef(cardByUid(C.inspired)).name)} leuchtet. Sag vorher, was sie bewirkt: Stimmt es, wirkt sie doppelt.`;
+    C.message = `${C.message ? `${C.message}<br>` : ""}🔮 <b>Eingebung!</b> ${esc(cardDef(cardByUid(C.inspired)).name)} leuchtet. Sag vorher, was sie bewirkt: Stimmt es, wirkt sie ${malWort()}.`;
   }
   render();
 }
@@ -216,6 +223,8 @@ export function eingebungChance() {
   if (run.hero === 'orakel') c += 0.25;
   if (hasTalent('gel2')) c += 0.15;
   if (hasSkill('klarsicht')) c += 0.15;
+  const welt = run.world && run.world !== 'haupt' ? WORLDS[run.world].eingebung : null;
+  if (welt) return Math.max(c, welt);   // Wegelabyrinth: in jedem Zug leuchtet ein Wegzauber
   return Math.min(0.9, c);
 }
 
@@ -400,8 +409,8 @@ async function playCard(uid, prediction = null, eingabe = null) {
     const m = metricFor(def);
     const actual = metricValue(m.key, start, res.vars);
     if (Number(prediction.value) === actual) {
-      mult = 2;
-      predictionNote = `<b>Volltreffer!</b> Vorhersage ${actual} stimmt, Wirkung ×2.`;
+      mult = eingebungMal();
+      predictionNote = `<b>Volltreffer!</b> Vorhersage ${actual} stimmt, Wirkung ×${mult}.`;
     } else {
       predictionNote = `Vorhersage ${esc(prediction.value)}, richtig war ${actual}. Schau dir die Schritte an.`;
     }
@@ -775,7 +784,9 @@ function render() {
     const cant = def.cost !== 'X' && cost > C.energie;
     const st = (game.run.act ?? 1) >= 2 ? estimateSteps(uid) : null;
     const slow = st !== null && st > C.zeit;
-    return cardView(def, { lesehilfe: lese, cls: `${cant || slow ? 'cant' : ''} ${slow ? 'slow' : ''} ${C.selected === uid ? 'selected' : ''} ${C.inspired === uid ? 'inspired' : ''}`, extra: `data-card="${uid}"${st !== null ? ` data-steps="${st}"` : ''}`, cost });
+    // Karte mit Eingebung in Welten mit eingebungNur: Der Text verrät das Ergebnis nicht, der Code muss gelesen werden
+    const geheim = C.inspired === uid && game.run.world && game.run.world !== 'haupt' && WORLDS[game.run.world].eingebungNur;
+    return cardView(geheim ? { ...def, text: `🔮 Eingebung: Lies den Code und sag vorher, was die Karte bewirkt. Stimmt es, wirkt sie ${malWort()}.` } : def, { lesehilfe: lese, cls: `${cant || slow ? 'cant' : ''} ${slow ? 'slow' : ''} ${C.selected === uid ? 'selected' : ''} ${C.inspired === uid ? 'inspired' : ''}`, extra: `data-card="${uid}"${st !== null ? ` data-steps="${st}"` : ''}`, cost });
   }).join('');
 
   const heroName = HEROES[run.hero]?.name ?? 'Held';
@@ -907,7 +918,7 @@ function selectedBar() {
     <button class="btn play" ${can ? '' : 'disabled'}>Ausspielen${def.eingabe ? ' ⌨' : ''}</button>
     ${C.inspired === C.selected ? `<button class="btn predict" ${can ? '' : 'disabled'}>🔮 Vorhersagen</button>` : ''}
     <button class="btn secondary explain" title="Code Zeile für Zeile erklären">❓ Erklären</button>
-    <span class="hint small">${!can ? 'Zu wenig Energie.' : C.inspired === C.selected ? `Eingebung: ${esc(m.frage)} Richtig = ×2.` : def.eingabe ? 'Beim Ausspielen tippst du eine Zahl ein.' : ''}</span></div>`;
+    <span class="hint small">${!can ? 'Zu wenig Energie.' : C.inspired === C.selected ? `Eingebung: ${esc(m.frage)} Richtig = ×${eingebungMal()}.` : def.eingabe ? 'Beim Ausspielen tippst du eine Zahl ein.' : ''}</span></div>`;
 }
 
 function askPrediction(uid, eingabe = null) {

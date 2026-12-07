@@ -541,3 +541,13 @@ body.linkwelt .foe.boss { width: 330px; }
 .fluch p { margin: 8px auto; max-width: 640px; }
 .fluch .fluch-karten { text-align: left; max-width: 560px; margin: 8px auto; padding-left: 1.2em; }
 .fluch .fluch-karten li { margin: 4px 0; }
+
+/* Wegenetz einer Karte als Baumbild (statt der Wörterbücher im Code) */
+.card-baum { margin: 4px 0 2px; padding: 3px 4px 2px; border: 1px solid rgba(255,255,255,0.10); border-radius: 6px; background: rgba(0,0,0,0.22); }
+.card-baum .baum-name { font: 10.5px/1.2 ui-monospace, Consolas, monospace; color: #9ecbff; margin-bottom: 2px; }
+.card-baum .baum-name span { color: var(--muted); font-family: inherit; }
+.card-baum svg { display: block; width: 100%; height: auto; }
+.card-baum line { stroke: #8f86c9; stroke-width: 1.3; }
+.card-baum rect { fill: #262042; stroke: #8f86c9; stroke-width: 1; }
+.card-baum text { font: 9.5px ui-sans-serif, system-ui, sans-serif; fill: #ece9fb; text-anchor: middle; }
+.card-baum text .zahl { fill: #ffb454; font-weight: 700; }

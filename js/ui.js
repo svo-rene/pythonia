@@ -68,12 +68,65 @@ export function modal(html, { onClose = null, wide = false } = {}) {
   return { el: wrap.querySelector('.modal'), close };
 }
 
+/**
+ * Karten mit Wegenetz: Die Wörterbücher am Anfang des Codes (wege = {...}, kraft = {...}) werden als kleines Baumbild gezeigt.
+ * So steht auf der Handkarte nur noch die Funktion. Der vollständige Code bleibt beim Erklären, Vorhersagen und Ausführen sichtbar.
+ * Rückgabe: { bild, rest } oder null, wenn der Code nicht mit einem Wörterbuch wege beginnt.
+ */
+export function baumAusCode(code) {
+  const daten = {};
+  let rest = code;
+  for (;;) {
+    const m = rest.match(/^(\w+) = \{\n([\s\S]*?)\n\}\n/);
+    if (!m) break;
+    try { daten[m[1]] = JSON.parse(`{${m[2]}}`); } catch { break; }
+    rest = rest.slice(m[0].length);
+  }
+  const wege = daten.wege;
+  if (!wege || !Object.values(wege).every(Array.isArray)) return null;
+  const werteName = Object.keys(daten).find((k) => k !== 'wege');
+  const werte = werteName ? daten[werteName] : null;
+  const wurzel = Object.keys(wege)[0];
+  // Blätter gleichmäßig verteilen, Eltern mittig über ihre Kinder
+  const pos = {};
+  let blatt = 0;
+  let tiefeMax = 0;
+  const setze = (ort, tiefe) => {
+    tiefeMax = Math.max(tiefeMax, tiefe);
+    const kinder = wege[ort] ?? [];
+    const x = kinder.length ? kinder.map((k) => setze(k, tiefe + 1)).reduce((a, b) => a + b, 0) / kinder.length : blatt++ + 0.5;
+    pos[ort] = { x, tiefe };
+    return x;
+  };
+  setze(wurzel, 0);
+  const B = 224;
+  const zeile = 30;
+  const H = tiefeMax * zeile + 22;
+  const px = (ort) => (pos[ort].x / blatt) * B;
+  const py = (ort) => pos[ort].tiefe * zeile + 11;
+  let kanten = '';
+  let knoten = '';
+  for (const ort of Object.keys(pos)) {
+    for (const k of wege[ort] ?? []) kanten += `<line x1="${px(ort).toFixed(1)}" y1="${py(ort) + 8}" x2="${px(k).toFixed(1)}" y2="${py(k) - 8}"/>`;
+    const text = werte && ort in werte ? `${ort} ${werte[ort]}` : ort;
+    const w = Math.min(B / Math.max(1, blatt) - 4, text.length * 5.6 + 10);
+    const x = Math.max(w / 2 + 1, Math.min(B - w / 2 - 1, px(ort)));
+    knoten += `<rect x="${(x - w / 2).toFixed(1)}" y="${py(ort) - 8}" width="${w.toFixed(1)}" height="16" rx="4"/>`
+      + `<text x="${x.toFixed(1)}" y="${py(ort) + 3.5}">${esc(ort)}${werte && ort in werte ? ` <tspan class="zahl">${esc(werte[ort])}</tspan>` : ''}</text>`;
+  }
+  const bild = `<div class="card-baum" title="Diese Daten stehen im Code als Wörterbuch. „Erklären“ zeigt den ganzen Code.">`
+    + `<div class="baum-name">${werteName ? `wege, ${esc(werteName)}` : 'wege'} <span>als Bild</span></div>`
+    + `<svg viewBox="0 0 ${B} ${H}" role="img" aria-label="Wegenetz der Karte">${kanten}${knoten}</svg></div>`;
+  return { bild, rest };
+}
+
 /** Kartenansicht (Hand, Belohnung, Deck). */
 export function cardView(def, { extra = '', lesehilfe = true, cls = '', cost = null } = {}) {
   const c = cost ?? def.cost;
+  const baum = baumAusCode(def.code);
   return `<div class="card ${def.type ?? ''} ${def.bug ? 'bug' : ''} ${def.forged ? 'forged' : ''} ${cls}" ${extra}>
     <div class="card-head"><span class="cost">${esc(c)}</span><span class="name">${esc(def.name)}</span></div>
-    ${codeView(def.code, { small: true })}
+    ${baum ? baum.bild + codeView(baum.rest, { small: true }) : codeView(def.code, { small: true })}
     ${lesehilfe ? `<div class="card-text">${esc(def.text)}</div>` : ''}
   </div>`;
 }
