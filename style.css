@@ -132,6 +132,10 @@ table.vars tr.changed td { background: rgba(126, 224, 195, 0.18); animation: fla
 .card.cant { opacity: 0.55; }
 .card.upgraded { border-color: var(--accent); }
 .card-head { display: flex; gap: 8px; align-items: center; }
+.card-head .name { flex: 1; min-width: 0; }
+.card-head .typ { flex: none; font-size: .68rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; padding: 1px 6px; border-radius: 999px; border: 1px solid currentColor; }
+.card.angriff .typ { color: #e08aa0; }
+.card.skill .typ { color: #8ab4e0; }
 .cost { background: var(--accent); color: #241a00; font-weight: 800; border-radius: 50%; width: 26px; height: 26px; display: grid; place-items: center; flex: none; }
 .name { font-weight: 700; }
 .card-text { font-size: 0.82em; color: var(--muted); }

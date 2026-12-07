@@ -129,7 +129,7 @@ export function cardView(def, { extra = '', lesehilfe = true, cls = '', cost = n
   // Welten mit ohneKartentext (Wegelabyrinth): Karten mit mehr als einer Zeile Code erklären sich nicht selbst, man muss den Code lesen
   const stumm = WORLDS[game.run?.world]?.ohneKartentext && def.code.includes(String.fromCharCode(10)) && !String(def.text ?? '').startsWith('🔮');
   return `<div class="card ${def.type ?? ''} ${def.bug ? 'bug' : ''} ${def.forged ? 'forged' : ''} ${cls}" ${extra}>
-    <div class="card-head"><span class="cost">${esc(c)}</span><span class="name">${esc(def.name)}</span></div>
+    <div class="card-head"><span class="cost">${esc(c)}</span><span class="name">${esc(def.name)}</span>${def.type ? `<span class="typ">${def.type === 'angriff' ? 'Angriff' : 'Skill'}</span>` : ''}</div>
     ${baum ? baum.bild + codeView(baum.rest, { small: true }) : codeView(def.code, { small: true })}
     ${lesehilfe && !stumm ? `<div class="card-text">${esc(def.text)}</div>` : ''}
   </div>`;
