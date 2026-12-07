@@ -101,7 +101,7 @@ const GEGNER_INFO = {
   minotaurus: 'Vergisst pop: Sein weg bleibt zwischen den Runden stehen und wächst jede Runde um 3. Elite.',
   spiegelirrlicht: 'Merkt sich ihr Leben vom letzten Zug. War der Schaden deines ganzen Zugs gerade, wirft sie die Hälfte zurück, sonst trifft sie mit 6.',
   verirrter: 'Trifft immer mit 5. Hat ihn in deinem Zug niemand getroffen, verliert er selbst 12 Leben.',
-  labkoenigin: 'Boss mit drei Phasen. Ihre Absicht ist sichtbar und ändert sich mit jeder Karte, die du spielst. Fällt ihr Leben unter 160 und unter 80, bekommt sie neuen Code mit genau einer neuen Regel (Meldung: „verwandelt sich – lies ihn neu“).',
+  labkoenigin: 'Boss mit drei Phasen. Ihre Absicht ist sichtbar und ändert sich mit jeder Karte, die du spielst. Fällt ihr Leben unter zwei Drittel und unter ein Drittel, bekommt sie neuen Code mit genau einer neuen Regel (Meldung: „verwandelt sich – lies ihn neu“).',
 };
 const GEGNER_KNIFF = {
   spiegelirrlicht: 'Mach den Schaden pro Zug ungerade – z. B. eine Abzweigung (1 Schaden) dazu oder eine Karte weglassen.',
@@ -125,7 +125,7 @@ function gegnerWerte(id) {
   if (id === 'labkoenigin') {
     const z = [];
     const codes = [e.code, ...e.phasen.map((ph) => ph.code)];
-    for (const [phase, ml, c] of [['Phase 1 (240 bis 161 LP)', 240, codes[0]], ['Phase 2 (160 bis 81 LP)', 120, codes[1]], ['Phase 3 (ab 80 LP)', 60, codes[2]]]) {
+    for (const [phase, ml, c] of [[`Phase 1 (${e.hp} bis ${e.phasen[0].unter + 1} LP)`, e.hp, codes[0]], [`Phase 2 (${e.phasen[0].unter} bis ${e.phasen[1].unter + 1} LP)`, e.phasen[0].unter - 20, codes[1]], [`Phase 3 (ab ${e.phasen[1].unter} LP)`, e.phasen[1].unter - 20, codes[2]]]) {
       const lauer = lauf(c, { runde: 0, block: 5, energie: 1, leben: 50, mein_leben: ml });
       const jagd1 = lauf(c, { runde: 1, block: 0, energie: 1, leben: 50, mein_leben: ml });
       const jagd0 = lauf(c, { runde: 1, block: 0, energie: 0, leben: 50, mein_leben: ml });
@@ -151,7 +151,7 @@ const plan = W.plan.map((s, i) => {
   return `<tr><td><b>${i + 1}</b></td><td>${esc(typen)}</td><td>${esc(pool)}${s.elite ? `<br>Elite: ${esc(name(s.elite))}` : ''}${s.forges ? `<br>Schmiede: ${s.forges.map((f) => esc(FORGES[f].titel)).join(', ')}` : ''}</td></tr>`;
 }).join('') + `<tr><td><b>Boss</b></td><td>${esc(ENEMIES.labkoenigin.name)}</td><td>drei Phasen, Code ändert sich</td></tr>`;
 
-const kartenIds = [...new Set(['funke', 'schutz', ...W.startdeck, ...Object.keys(CARDS).filter((k) => CARDS[k].set === W.set)])];
+const kartenIds = [...new Set([...W.startdeck, ...Object.keys(CARDS).filter((k) => CARDS[k].set === W.set)])];
 const karten = kartenIds.map((id) => {
   const c = CARDS[id];
   const imStart = W.startdeck.filter((x) => x === id).length;
@@ -175,7 +175,7 @@ const regeln = ['kurz_teuer', 'staerke_null'].map((r) => `<li><b>${esc(RULES[r].
 const raeume = Object.entries(ROOM_INFO).map(([, r]) => `<li><b>${esc(r.icon ?? '')} ${esc(r.name)}:</b> ${esc(r.info)}</li>`).join('');
 
 document.getElementById('inhalt').innerHTML = `
-<div class="kopf"><h1>Pythonia – Das Wegelabyrinth</h1>Überblick für Lehrkräfte | LK Informatik 12, 3.6b Backtracking | Adresse für Lernende: <b>svo-rene.github.io/pythonia/?welt=labyrinth</b></div>
+<div class="kopf"><h1>Pythonia – Das Wegelabyrinth</h1>Überblick für Lehrkräfte | LK Informatik 12, 3.6b Backtracking | Adresse für Lernende: <b>informatikinschule.de/labyrinth</b></div>
 
 <h2>Worum es geht</h2>
 <p>${esc(W.text)}</p>
@@ -184,6 +184,8 @@ document.getElementById('inhalt').innerHTML = `
 <li><b>Fluch der Königin:</b> Nach dem Übungskampf verwandelt die Labyrinthkönigin die Karten in Wegzauber (Backtracking-Karten) und zieht die Figur ins Labyrinth. Neu ist die Uhr ⏱: Pro Zug darf der Code nur ${W.zeit} Rechenschritte machen. Wer früh prüft und aus Sackgassen sofort umkehrt, spart Zeit.</li>
 <li><b>Labyrinth:</b> Der Weg ist frei wählbar. Die ersten beiden Räume sind immer Kämpfe, danach folgen Schmiede, Händler, Rätsel, Debug-Raum und Rastplatz. Beim ersten Antippen eines Raumsymbols erscheint eine kurze Erklärung.</li>
 <li><b>Code lesen lohnt sich:</b> Fast jeder Gegner und jede Karte sucht Wege mit dem Muster prüfen → hingehen (append) → weitergehen → zurückgehen (pop). Mehrere Gegner und Karten haben Bedingungen, die man nur durch Lesen ausnutzt (Kniffe unten).</li>
+<li><b>Nur Funke und Schutz reicht nicht:</b> Der Fluch lässt nur je einen geschwächten Funken und Schutz übrig (3 statt 6). Alle anderen Startkarten sind Wegzauber, vier davon kurz. Auf der Handkarte steht das Wegenetz als kleines Baumbild, darunter nur die Funktion.</li>
+<li><b>Eingebung 🔮:</b> In jedem Zug leuchtet ein Wegzauber. Wer vor dem Ausspielen richtig vorhersagt, was er bewirkt, bekommt die Wirkung ${W.eingebungMal}-fach. Eine falsche Vorhersage kostet nichts, die Karte wirkt dann normal.</li>
 </ul>
 <div class="hinweis"><b>Schwierigkeit:</b> Die Königin ist bewusst schwer. Mit dem Testbot geprüft: Ein schwacher Codeleser scheitert meist schon im Labyrinth, ein guter verliert meist knapp an der Königin, nur wer sehr gut liest und plant, gewinnt. Mit Talentpunkten aus früheren Läufen wird man nach und nach stärker.</div>
 
@@ -193,7 +195,7 @@ document.getElementById('inhalt').innerHTML = `
 <h2>Räume</h2><ul>${raeume}</ul>
 
 <h2>Karten</h2>
-<p>Upgrades am Rastplatz, beim Händler oder durch Ereignisse: bis zu <b>+3</b>. Die Backtracking-Karten bekommen bei +2 und +3 <b>neuen Code</b> (mehrere Gegner treffen, Karten ziehen, selbst eine Grenze wählen, je nach Absicht des Gegners blocken oder angreifen). Funke und Schutz werden nur stärker (6 → 9 → 12 → 15). Die Wirkung ist mit einem Probelauf berechnet: Ziel und zwei Gegner mit je 100 Leben, Gegner 1 greift nicht an, Gegner 2 schon.</p>
+<p>Upgrades am Rastplatz, beim Händler oder durch Ereignisse: bis zu <b>+3</b>. Die Backtracking-Karten bekommen bei +2 und +3 <b>neuen Code</b> (mehrere Gegner treffen, Karten ziehen, selbst eine Grenze wählen, je nach Absicht des Gegners blocken oder angreifen). Schwacher Funke und Schwacher Schutz werden nur stärker. Die Wirkung ist mit einem Probelauf berechnet: Ziel und zwei Gegner mit je 100 Leben, Gegner 1 greift nicht an, Gegner 2 schon.</p>
 <table><colgroup><col style="width:26%"><col style="width:38%"><col></colgroup><tr><th>Karte</th><th>Code</th><th>Wirkung je Stufe und Kniff</th></tr>${karten}</table>
 <h3>Schmiede (Karten selbst bauen)</h3><ul>${schmiede}</ul>
 <h3>Debug-Raum: Bug-Karte „${esc(bug.name)}“</h3>
