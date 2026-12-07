@@ -1498,7 +1498,7 @@ const LAB_PLAN = [
 ];
 WORLDS.labyrinth = { name: 'Das Wegelabyrinth', icon: '🧭', nach: 3, level: 3, set: 'backtracking', plan: LAB_PLAN, boss: 'labboss', ohneKristalle: true, ohneBlockRelikte: true,
   nurLink: true, nurSet: true, zeit: 130, tempo: 0.5, bug: 'vergessener_rueckweg', raetselKonzept: 'backtracking',
-  eingebung: 1, eingebungNur: 'def ', eingebungMal: 4, duoLeben: 0.6, rastHeilung: 25,   // Eingebung nur auf Karten mit rekursiver Suche, dafür oft
+  ohneKartentext: true, eingebung: 1, eingebungNur: 'def ', eingebungMal: 4, duoLeben: 0.6, rastHeilung: 25,   // Eingebung nur auf Karten mit rekursiver Suche, dafür oft
   startdeck: ['funke_fluch', 'schutz_fluch', 'wegsucher', 'aufbruch', 'umkehr', 'umweg', 'abzweigung', 'rueckzug', 'fluchtweg', 'deckung'],
   text: 'Alles hier sucht Wege: prüfen, hingehen, weitergehen, zurückgehen. Deine Karten, die Gegner, die Schmiede und die Rätsel – überall steckt Backtracking.',
   intro: 'Auf einer ruhigen Lichtung übst du mit Funke und Schutz. Doch die Labyrinthkönigin hat dich schon entdeckt: Ihr Fluch verwandelt deine Zauber in Wegzauber und zieht dich in ihr Labyrinth. Dort sucht alles Wege, immer nach dem Muster prüfen → hingehen (append) → weitergehen → zurückgehen (pop). Und die Königin verändert sich im Kampf: Wird sie schwächer, bekommt ihr Code eine neue Regel. Lies ihn dann jedes Mal neu.',
