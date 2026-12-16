@@ -63,6 +63,20 @@ export function importCode(code) {
   save();
 }
 
+/** Spielstand als JSON-Datei (Download/Upload). */
+export function exportFile() {
+  return JSON.stringify({ app: 'pythonia', version: 1, datum: new Date().toISOString(), game }, null, 1);
+}
+
+export function importFile(text) {
+  const data = JSON.parse(text);
+  const g = data?.app === 'pythonia' ? data.game : null;
+  if (!g || typeof g.meta !== 'object') throw new Error('Kein Spielstand');
+  localStorage.setItem(KEY, JSON.stringify(g));
+  load();   // prüft und ergänzt den Stand wie beim normalen Start
+  save();
+}
+
 export function resetAll() {
   game.meta = newMeta();
   game.run = null;

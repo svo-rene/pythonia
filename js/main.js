@@ -4,7 +4,7 @@ import { eventRoom } from './events.js';
 import { showRelics, relicCode, relicView } from './relics.js';
 import { explainCode } from './explain.js';
 import { tutorialMap, resetTutorials } from './tutorial.js';
-import { game, save, load, newRun, cardDef, exportCode, importCode, resetAll, reachable, startNextAct, worldDef, setSaveSlot } from './state.js';
+import { game, save, load, newRun, cardDef, exportCode, importCode, exportFile, importFile, resetAll, reachable, startNextAct, worldDef, setSaveSlot } from './state.js';
 import { heroSprite, enemySprite } from './sprites.js';
 import { loadNatter } from './natter.js';
 import { startCombat, rerenderCombat } from './combat.js';
@@ -150,11 +150,30 @@ function showSaves() {
   const { el, close } = modal(`<h3>Spielstand</h3>
     <p>Der Spielstand wird automatisch in diesem Browser gespeichert. Mit dem Code kannst du ihn auf ein anderes Gerät mitnehmen.</p>
     <textarea class="savecode" rows="4" readonly>${esc(exportCode())}</textarea>
-    <div class="row"><button class="btn secondary copy">Code kopieren</button></div>
+    <div class="row"><button class="btn secondary copy">Code kopieren</button><button class="btn secondary download">💾 Als Datei herunterladen</button><button class="btn secondary upload">📂 Datei laden</button></div>
+    <input type="file" class="savefile" accept=".json,application/json" hidden>
     <p>Code eines anderen Geräts einfügen:</p>
     <textarea class="importcode" rows="3"></textarea>
     <div class="row"><button class="btn secondary import">Laden</button><button class="btn secondary danger reset">Alles zurücksetzen</button><button class="btn ok">Schließen</button></div>`, { onClose: () => {} });
   el.querySelector('.copy').addEventListener('click', () => { navigator.clipboard?.writeText(exportCode()); toast('Kopiert.'); });
+  el.querySelector('.download').addEventListener('click', () => {
+    save();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([exportFile()], { type: 'application/json' }));
+    a.download = `pythonia-spielstand-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  });
+  const fileInput = el.querySelector('.savefile');
+  el.querySelector('.upload').addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', async () => {
+    const f = fileInput.files[0];
+    fileInput.value = '';
+    if (!f) return;
+    const text = await f.text();
+    if (!confirm('Spielstand aus der Datei laden? Dein aktueller Stand in diesem Browser wird ersetzt.')) return;
+    try { importFile(text); close(); toast('Spielstand geladen.', 'good'); showTitle(); } catch { toast('Das ist keine Spielstand-Datei von Pythonia.', 'bad'); }
+  });
   el.querySelector('.import').addEventListener('click', () => {
     try { importCode(el.querySelector('.importcode').value); close(); toast('Spielstand geladen.', 'good'); showTitle(); } catch { toast('Der Code ist ungültig.', 'bad'); }
   });
