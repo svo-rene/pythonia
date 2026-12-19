@@ -138,7 +138,8 @@ export function newRun(heroId = 'magierin', { seedCode = '', stufe = 0, act = 1,
     world,
     act: world === 'haupt' ? act : WORLDS[world].level,
     // Mit freigeschalteten Spielweisen startet jede Figur mit ihrer Grundeigenschaft
-    relics: hero.trait ? [hero.trait] : Object.keys(RELICS).filter((k) => RELICS[k].start === heroId),
+    // Welten mit ohneRelikte (Weihnachtsspecial): ohne Grundeigenschaft, damit nur der Kartencode zählt
+    relics: world !== 'haupt' && WORLDS[world].ohneRelikte ? [] : hero.trait ? [hero.trait] : Object.keys(RELICS).filter((k) => RELICS[k].start === heroId),
     stats: newStats(),
     hero: heroId,
     map: null,

@@ -18,6 +18,8 @@ export function resetTutorials() {
  */
 export function runTutorial(key, steps) {
   game.meta.tut ??= {};
+  // Wer schon einen Raum betritt, solange die Karten-Einführung noch läuft: Sie endet, damit die nächste starten kann
+  if (active && active.key === 'karte' && key !== 'karte') finish();
   if (game.meta.tut[key] || active) return;
   const root = document.createElement('div');
   root.id = 'coach';
@@ -118,7 +120,8 @@ export function tutorialMap() {
   runTutorial('karte', [
     { sel: '.cave', text: '<b>Willkommen in Pythonia!</b> Das ist die Karte dieser Welt. Jedes Symbol ist ein Raum, oben wartet der Boss.' },
     { sel: '.cave-entry', text: 'Du startest unten am Eingang. <b>Jeder leuchtende Raum</b> ist ein möglicher erster Schritt – du entscheidest, welchen Weg du nimmst. Danach geht es nur den Linien nach oben.' },
-    { sel: '.mnode.open', text: 'Was ein Symbol bedeutet, erfährst du, wenn du es zum ersten Mal antippst. <b>Wähle jetzt einen leuchtenden Raum.</b>' },
+    // click: Die Einführung endet mit dem Antippen eines Raums, sonst blockiert sie die Kampf-Einführung danach
+    { sel: '.cave', text: 'Was ein Symbol bedeutet, erfährst du, wenn du es zum ersten Mal antippst. <b>Wähle jetzt einen leuchtenden Raum.</b>', click: true },
   ]);
 }
 

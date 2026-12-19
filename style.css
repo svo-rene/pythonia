@@ -581,3 +581,14 @@ body.linkwelt .foe.boss { width: 330px; }
 .frost-zahl { font-size: 1.6em; text-align: center; margin: 16px 0; padding: 14px; border: 2px solid var(--accent); border-radius: var(--radius); background: rgba(255, 204, 77, 0.1); }
 .frost-zahl b { font-size: 1.5em; color: var(--accent); }
 @media (max-width: 720px) { .frost-buehne { flex-direction: column; align-items: center; } .frost-mann { width: 130px; margin-top: 0; } }
+/* Weihnachtsspecial als Pythonia-Lauf (index.html?welt=frostbert): Titel, Niederlage, Sieg */
+.frostbert-titel .frostbert-bild { width: 150px; margin: 0 auto; }
+.frostbert-titel .frostbert-bild .sprite { width: 100%; height: auto; }
+.frostbert-titel .frostbert-bild.geschmolzen { transform: scaleY(0.35); transform-origin: bottom; filter: brightness(1.1) hue-rotate(10deg); }
+.frostbert-box { max-width: 620px; margin: 10px auto 16px; text-align: left; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 18px; }
+.frostbert-box h3 { margin: 6px 0; }
+.frostbert-box ol { padding-left: 1.3em; margin: 6px 0; }
+.frostbert-box li { margin: 4px 0; }
+.frostbert-sagt { font-style: italic; color: #cfe6ff; }
+.frostbert-zahl { font-size: 1.6em; max-width: 520px; margin: 16px auto; padding: 14px; border: 2px solid var(--accent); border-radius: var(--radius); background: rgba(255, 204, 77, 0.1); }
+.frostbert-zahl b { font-size: 1.5em; color: var(--accent); }

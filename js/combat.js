@@ -41,7 +41,7 @@ export function startCombat(encId, kind, done) {
     maxEnergie: 3,
     shown: { player: null, enemies: [] },   // zuletzt gezeigte Lebenswerte (für Treffer-Effekte)
   };
-  if (run.world !== 'aufwaermen' && (kind === 'boss' || (kind === 'elite' && (run.stufe ?? 0) >= 2))) {
+  if (run.world !== 'aufwaermen' && !weltDef()?.ohneRegel && (kind === 'boss' || (kind === 'elite' && (run.stufe ?? 0) >= 2))) {
     const imLab = run.world === 'labyrinth';
     const keys = Object.keys(RULES).filter((k) => (imLab ? ['kurz_teuer', 'staerke_null'].includes(k) : !RULES[k].nurWelt));
     C.rule = keys[Math.floor(rng() * keys.length)];

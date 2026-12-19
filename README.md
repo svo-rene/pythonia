@@ -40,7 +40,14 @@ Ein geschaffter Akt öffnet den nächsten; man kann jeden offenen Akt direkt sta
 
 ## Weihnachtsspecial per Link: Frostberts Eistruhe
 
-`index.html?welt=frostbert` öffnet ein kurzes Code-Lese-Rätsel (5–8 Minuten, für Teams an einem Rechner, z. B. als Station in einem Escape Game). Der Schneemann Frostbert hat den Weihnachtsmann in eine Truhe mit vier Eisschlössern gesperrt; jedes Schloss ist ein kleines Python-Programm (while mit `//`, Rekursion wie Fibonacci, Liste mit `append`/`insert`, Zählen der Aufrufe), dessen Ausgabe man vorhersagt. Falsch: einige Sekunden eingefroren, ab dem zweiten Fehlversuch ein Tipp. Am Ende zeigt die Truhe die Zahl für die Zahlenwand (`ZAHL` in `js/frostbert.js`). Eigenständig in `js/frostbert.js`: kein Spielstand, kein Natter, das normale Spiel bleibt unberührt.
+`index.html?welt=frostbert` startet einen kurzen Pythonia-Lauf (5–8 Minuten, für Teams an einem Rechner, z. B. als Station in einem Escape Game), mit eigenem Spielstand. Ohne Figurenwahl geht es sofort los (Funkenmagierin, 30 Leben, ohne Grundeigenschaft): zwei kleine Kämpfe (Schneewichtel, Eiszapfen-Golem), dann der Boss Frostbert. Keine Belohnungen, Händler oder Regeln; die Einführungen (Karte, erster Kampf, Lesehinweis beim Boss) laufen wie gewohnt. Die Weihnachtskarten zeigen nur Code (while mit `//`, Rekursion wie Fibonacci, for über eine Liste mit if, rekursiver Turm, if auf `ziel_leben`).
+
+- **Schwer (Wunsch 9/10):** Frostbert (66 LP) rechnet seinen Schaden rekursiv mit `lawine(runde)`: 6, 12, 24, 48. Gegen ihn startet man immer mit vollem Leben. Wer den Code liest, greift in den ersten Runden an (Schneeball wirkt bei viel Leben am stärksten), hebt Block für die 24 auf und spielt den Schneeengel erst unter 13 LP. Simuliert gewinnt diese Spielweise in 99,9–100 % der Kartenreihenfolgen, zufälliges Spielen in etwa 25 %.
+- **Verloren:** „Kampf nochmal“ startet denselben Kampf sofort mit vollem Leben (beim Boss direkt wieder Frostbert).
+- **Gewonnen:** Frostbert verrät die Zahl für die Zahlenwand (`FROSTBERT_ZAHL` in `js/main.js`).
+- Inhalte in `js/data.js` (`WORLDS.frostbert`, Gegner, Karten mit `set: 'weihnacht'`), Ablauf in `js/main.js` (`frostbertStart`, `frostbertTitel`, `frostbertNiederlage`, `frostbertSieg`).
+
+Ersatz ohne Internet: `index.html?welt=eistruhe` zeigt die Rätsel-Fassung (vier Eisschlösser, Ausgabe vorhersagen; `js/frostbert.js`, ohne Natter und ohne Spielstand).
 
 ## Akte
 

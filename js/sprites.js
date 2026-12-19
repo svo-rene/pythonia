@@ -98,6 +98,20 @@ export const ENEMY_SPRITES = {
     <text x="64" y="41" font-size="10" fill="#ffe14d" font-family="monospace" font-weight="700">else</text>
     <ellipse cx="80" cy="128" rx="16" ry="12" fill="#f6e3b0"/><circle cx="80" cy="128" r="7" fill="#c8243a"/><circle cx="80" cy="128" r="3" fill="#111"/>
     <path d="M66 150 L72 156 L78 150 L84 156 L90 150 L94 156" stroke="#f6e3b0" stroke-width="3" fill="none"/>`, 160, 180),
+  // Weihnachtsspecial: Frostbert, der Schneemann (Boss)
+  frostbert: svg(`<ellipse cx="80" cy="174" rx="48" ry="6" fill="rgba(0,0,0,.45)"/>
+    <circle cx="80" cy="136" r="38" fill="#f4f8ff" stroke="#b9c8e6" stroke-width="3"/>
+    <circle cx="80" cy="80" r="28" fill="#f4f8ff" stroke="#b9c8e6" stroke-width="3"/>
+    <circle cx="80" cy="38" r="21" fill="#f4f8ff" stroke="#b9c8e6" stroke-width="3"/>
+    <rect x="62" y="2" width="36" height="18" rx="3" fill="#2a2340"/><rect x="54" y="18" width="52" height="6" rx="3" fill="#2a2340"/>
+    <line x1="66" y1="29" x2="76" y2="34" stroke="#16131f" stroke-width="3"/><line x1="94" y1="29" x2="84" y2="34" stroke="#16131f" stroke-width="3"/>
+    <circle cx="72" cy="37" r="3" fill="#16131f"/><circle cx="88" cy="37" r="3" fill="#16131f"/>
+    <polygon points="80,41 60,45 80,47" fill="#ff8a3d"/>
+    <path d="M70 52 Q80 47 90 52" stroke="#16131f" stroke-width="3" fill="none"/>
+    <path d="M56 64 Q80 74 104 64 L102 72 Q80 80 58 72 Z" fill="#e0566b"/><path d="M96 70 L104 96 L94 96 L90 72 Z" fill="#e0566b"/>
+    <circle cx="80" cy="82" r="3" fill="#16131f"/><circle cx="80" cy="94" r="3" fill="#16131f"/>
+    <line x1="54" y1="80" x2="20" y2="58" stroke="#7a5a3a" stroke-width="4"/><line x1="106" y1="80" x2="140" y2="60" stroke="#7a5a3a" stroke-width="4"/>
+    <circle cx="18" cy="54" r="9" fill="#dfeaff" stroke="#b9c8e6" stroke-width="2"/>`, 160, 180),
 };
 
 // ---------- Eigene Bilder (z. B. aus Meshy) ----------
@@ -150,6 +164,9 @@ const VARIANTEN = {
   verirrter: ['bibliothekar', 'grayscale(0.6) sepia(0.4)'],
   uebungspuppe: ['minigolem', 'sepia(0.6)'],
   strohgolem: ['ruestungsgolem', 'sepia(0.8) saturate(1.4)'],
+  // Weihnachtsspecial
+  schneewichtel: ['minigolem', 'grayscale(1) brightness(1.7)'],
+  zapfengolem: ['ruestungsgolem', 'grayscale(0.4) hue-rotate(180deg) brightness(1.35)'],
 };
 const SHADOW = 'drop-shadow(0 0 1px rgba(255,255,255,.45)) drop-shadow(0 6px 6px rgba(0,0,0,.5))';
 const img = (id) => {

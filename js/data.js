@@ -1518,3 +1518,47 @@ WORLDS.aufwaermen = { name: 'Die Lichtung', icon: '🌲', nach: 1, level: 1, pla
   nurLink: true, ohneBelohnung: true, weiter: 'labyrinth', direkt: true, fluch: true,
   startdeck: ['funke', 'funke', 'funke', 'funke', 'schutz', 'schutz', 'schutz'],
   text: 'Ein Übungskampf mit Funke und Schutz, mit Einführung. Danach geht es ins Wegelabyrinth.' };
+
+// =====================================================================
+// WEIHNACHTSSPECIAL: Frostberts Eistruhe (nur über index.html?welt=frostbert)
+// Kurzer Lauf für Teams (5–8 Minuten): zwei kleine Kämpfe, dann Boss Frostbert. Kein Händler, keine Belohnungen.
+// Die Karten zeigen nur Code (ohneKartentext): Schleifen, Listen und Rekursion müssen gelesen werden.
+// Besiegt man Frostbert, verrät er die Zahl für die Zahlenwand (main.js, frostbertSieg).
+// =====================================================================
+CONCEPTS.weihnacht = { name: 'Weihnachtszauber', act: 1, price: 0 };
+Object.assign(CARDS, {
+  schneeball: { set: 'weihnacht', name: 'Schneeball', cost: 1, concept: 'weihnacht', type: 'angriff', target: true,
+    code: 'wert = ziel_leben\nschritte = 0\nwhile wert > 1:\n    wert //= 2\n    schritte += 1\nziel_leben -= 3 * schritte',
+    text: 'Halbiert das Leben des Ziels, bis 1 übrig ist, und zählt mit: 3 Schaden pro Schritt. Je mehr Leben, desto stärker.' },
+  zapfenhagel: { set: 'weihnacht', name: 'Zapfenhagel', cost: 1, concept: 'weihnacht', type: 'angriff', target: true,
+    code: 'def zapfen(n):\n    if n <= 1:\n        return 1\n    return zapfen(n - 1) + zapfen(n - 2)\nziel_leben -= zapfen(5)',
+    text: 'zapfen(5) = 8 Schaden, rekursiv aus den beiden Zapfen davor.' },
+  geschenkeregen: { set: 'weihnacht', name: 'Geschenkeregen', cost: 1, concept: 'weihnacht', type: 'angriff', target: true,
+    code: 'geschenke = [5, 2, 7, 1]\nfor g in geschenke:\n    if g > 3:\n        ziel_leben -= g',
+    text: 'Nur Geschenke größer als 3 treffen: 5 + 7 = 12 Schaden.' },
+  plaetzchenschild: { set: 'weihnacht', name: 'Plätzchenschild', cost: 1, concept: 'weihnacht', type: 'skill',
+    code: 'for teller in range(3):\n    block += 2 + teller',
+    text: '2 + 3 + 4 = 9 Block.' },
+  lebkuchenturm: { set: 'weihnacht', name: 'Lebkuchenturm', cost: 1, concept: 'weihnacht', type: 'skill',
+    code: 'def turm(h):\n    if h == 0:\n        return 0\n    return h + turm(h - 1)\nblock += turm(4)',
+    text: 'turm(4) = 4 + 3 + 2 + 1 = 10 Block.' },
+  schneeengel: { set: 'weihnacht', name: 'Schneeengel', cost: 1, concept: 'weihnacht', type: 'angriff', target: true,
+    code: 'if ziel_leben <= 12:\n    ziel_leben = 0\nelse:\n    ziel_leben -= 3',
+    text: 'Ein Ziel mit höchstens 12 Leben fällt sofort, sonst nur 3 Schaden.' },
+});
+Object.assign(ENEMIES, {
+  schneewichtel: { name: 'Schneewichtel', hp: 16,
+    code: 'for i in range(2):\n    leben -= 3' },
+  zapfengolem: { name: 'Eiszapfen-Golem', hp: 24, mem: { runde: 0 },
+    code: 'runde += 1\nif runde % 2 == 1:\n    leben -= 4\nelse:\n    leben -= 10' },
+  // Schwer (Wunsch der Lehrkraft 9/10): Die Lawine verdoppelt sich jede Runde (6, 12, 24, 48). Wer in Runde 4 noch steht, verliert.
+  // Gewinnt sicher, wer früh angreift (Schneeball, solange Frostbert viel Leben hat), Block erst für die 24 aufhebt und den Schneeengel unter 13 Leben spielt.
+  frostbert: { name: 'Frostbert', hp: 66, boss: true, mem: { runde: 0 },
+    code: 'def lawine(n):\n    if n == 0:\n        return 3\n    return 2 * lawine(n - 1)\nrunde += 1\nleben -= lawine(runde)' },
+});
+Object.assign(ENCOUNTERS, { wichtel: ['schneewichtel'], zapfengolem: ['zapfengolem'], frostbert: ['frostbert'] });
+WORLDS.frostbert = { name: 'Frostberts Eistruhe', icon: '☃', nach: 1, level: 1, set: 'weihnacht', boss: 'frostbert',
+  plan: [{ typ: 'kampf', pool: ['wichtel'] }, { typ: 'kampf', pool: ['zapfengolem'] }],
+  nurLink: true, nurSet: true, ohneBelohnung: true, ohneRegel: true, ohneRelikte: true, ohneKartentext: true, tempo: 0.3, leben: 30,
+  startdeck: ['funke', 'funke', 'schutz', 'schutz', 'schneeball', 'zapfenhagel', 'geschenkeregen', 'plaetzchenschild', 'lebkuchenturm', 'schneeengel'],
+  text: 'Weihnachtsspecial: zwei kleine Kämpfe, dann der Schneemann Frostbert.' };

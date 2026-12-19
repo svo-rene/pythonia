@@ -3,7 +3,7 @@ import { ROOM_INFO, TALENTS, CONCEPTS, EXP_PER_LEVEL, RUN_SKILLS, HEROES, CARDS,
 import { eventRoom } from './events.js';
 import { showRelics, relicCode, relicView } from './relics.js';
 import { explainCode } from './explain.js';
-import { tutorialMap, resetTutorials } from './tutorial.js';
+import { tutorialMap, resetTutorials, runTutorial } from './tutorial.js';
 import { game, save, load, newRun, cardDef, exportCode, importCode, exportFile, importFile, resetAll, reachable, startNextAct, worldDef, setSaveSlot } from './state.js';
 import { heroSprite, enemySprite } from './sprites.js';
 import { loadNatter } from './natter.js';
@@ -62,9 +62,90 @@ document.addEventListener('click', (e) => { const a = e.target.closest('[data-m]
 // ---------- Direktlink auf eine Welt (?welt=labyrinth) ----------
 // Öffnet nur diese Welt, mit eigenem Spielstand; die Weltkarte bleibt verborgen.
 const LINK_WELT = (() => { const w = new URLSearchParams(location.search).get('welt'); return w && WORLDS[w] ? w : null; })();
-const neuerRun = () => (LINK_WELT ? showHeroSelect({ act: WORLDS[LINK_WELT].level, world: LINK_WELT }) : showWorldMap());
+const neuerRun = () => (LINK_WELT === 'frostbert' ? frostbertStart() : LINK_WELT ? showHeroSelect({ act: WORLDS[LINK_WELT].level, world: LINK_WELT }) : showWorldMap());
+
+// ---------- Weihnachtsspecial: Frostberts Eistruhe (?welt=frostbert) ----------
+// Kurzer Lauf ohne Figurenwahl: zwei kleine Kämpfe, dann Frostbert. Besiegt verrät er die Zahl.
+const FROSTBERT_ZAHL = 9;
+
+/** Startet den Lauf sofort mit fester Figur (keine Figurenwahl, spart Zeit). */
+function frostbertStart() {
+  newRun('magierin', { act: 1, world: 'frostbert' });
+  game.run.maxHp = WORLDS.frostbert.leben;
+  game.run.hp = game.run.maxHp;
+  // Die Raum-Erklärungen passen hier nicht (keine Belohnungen) und kosten Zeit: als gesehen markieren
+  game.meta.raeume = Object.keys(ROOM_INFO);
+  save();
+  showMap();
+}
+
+function frostbertTitel() {
+  document.title = 'Pythonia – Frostberts Eistruhe';
+  topbar();
+  const run = game.run;
+  app().innerHTML = `<div class="title-screen frostbert-titel">
+    <div class="frostbert-bild">${enemySprite('frostbert')}</div>
+    <h1>Frostberts Eistruhe</h1>
+    <p class="subtitle">Pythonia · Weihnachtsspecial</p>
+    <div class="frostbert-box">
+      <h3>Worum es geht</h3>
+      <p>Der Schneemann <b>Frostbert</b> hat eine Zahl für euren Safe-Code in seiner Eistruhe versteckt. Kämpft euch mit Zauberkarten durch zwei seiner Wachen und besiegt dann Frostbert selbst. Eure Zauber sind <b>Python-Code</b>: Was eine Karte bewirkt, steht nirgends dran, ihr müsst ihren Code lesen.</p>
+      <h3>So geht’s</h3>
+      <ol>
+        <li>Tippt auf einen leuchtenden Raum der Karte. Im ersten Kampf zeigt euch ein Zeigefinger Schritt für Schritt, wie alles geht.</li>
+        <li>Karte antippen, dann <b>Ausspielen</b>. Jede Karte kostet Energie (Zahl oben links). Über jedem Gegner steht als Code, was er vorhat.</li>
+        <li>Keine Energie mehr? <b>Zug beenden</b>. Verliert ihr, startet ihr den Kampf sofort neu.</li>
+      </ol>
+    </div>
+    <div class="menu">
+      ${run ? '<button class="btn big" data-a="continue">Weiterspielen</button>' : ''}
+      <button class="btn ${run ? 'secondary' : 'big'}" data-a="new">${run ? 'Ganz von vorn beginnen' : '▶ Los geht’s'}</button>
+    </div></div>`;
+  app().querySelector('[data-a="continue"]')?.addEventListener('click', () => { enterPendingOrMap(); });
+  app().querySelector('[data-a="new"]').addEventListener('click', () => {
+    if (run && !confirm('Den laufenden Versuch abbrechen und ganz von vorn beginnen?')) return;
+    frostbertStart();
+  });
+}
+
+/** Verloren: Kampf sofort mit vollem Leben wiederholen. */
+function frostbertNiederlage(node) {
+  const run = game.run;
+  topbar();
+  app().innerHTML = `<div class="title-screen frostbert-titel">
+    <div class="frostbert-bild">${enemySprite('frostbert')}</div>
+    <h1>❄ Eingefroren!</h1>
+    <p class="sub">${node.typ === 'boss' ? '„Hohoho! So schnell bekommt ihr meine Zahl nicht!“, lacht Frostbert.' : 'Frostberts Wache hat euch eingefroren.'}</p>
+    <p class="act-intro">Kein Problem: Ihr taut sofort wieder auf und versucht denselben Kampf noch einmal, mit vollem Leben. Tipp: Lest vor jedem Zug den Code über dem Gegner. Wie viel Schaden plant er? Dann lohnt sich Block.</p>
+    <div class="menu"><button class="btn big" data-a="retry">❄ Kampf nochmal</button></div></div>`;
+  app().querySelector('[data-a="retry"]').addEventListener('click', () => {
+    run.hp = run.maxHp;
+    run.pending = node.id;
+    save();
+    enterRoom(node);
+  });
+}
+
+/** Frostbert ist besiegt: Er verrät die Zahl. */
+function frostbertSieg() {
+  game.meta.wins++;
+  if (!game.meta.worldsDone.includes('frostbert')) game.meta.worldsDone.push('frostbert');
+  game.run = null;
+  save();
+  topbar();
+  app().innerHTML = `<div class="title-screen frostbert-titel">
+    <div class="frostbert-bild geschmolzen">${enemySprite('frostbert')}</div>
+    <h1>🎁 Frostbert ist geschmolzen!</h1>
+    <p class="sub">Frostbert ist nur noch eine Pfütze mit Hut. Die Eistruhe springt auf, und darin liegt ein Zettel.</p>
+    <p class="frostbert-sagt">„Grrr … na gut. Ihr habt meinen Code gelesen. Hier ist meine Zahl.“</p>
+    <div class="frostbert-zahl">Eure Zahl für die Zahlenwand: <b>${FROSTBERT_ZAHL}</b></div>
+    <p class="hint">Merkt euch die Zahl und macht mit eurem Escape Game weiter.</p>
+    <div class="menu"><button class="btn secondary" data-a="new">Noch einmal spielen</button></div></div>`;
+  app().querySelector('[data-a="new"]').addEventListener('click', () => { if (confirm('Wirklich noch einmal von vorn spielen?')) frostbertStart(); });
+}
 
 function showLinkTitle() {
+  if (LINK_WELT === 'frostbert') { frostbertTitel(); return; }
   topbar();
   const w = WORLDS[LINK_WELT];
   const run = game.run;
@@ -399,6 +480,7 @@ function roomDone() {
   save();
   if (run.pos === 'boss') {
     const m = game.meta;
+    if (run.world === 'frostbert') { frostbertSieg(); return; }
     if (run.world && run.world !== 'haupt' && WORLDS[run.world].weiter) {
       if (WORLDS[run.world].fluch) fluchDerKoenigin(WORLDS[run.world].weiter);
       else weiterInWelt(WORLDS[run.world].weiter, '🔥 Aufgewärmt!');
@@ -423,13 +505,25 @@ function enterRoom(node) {
   topbar();
   const t = node.typ;
   if (t === 'kampf' || t === 'elite' || t === 'boss') {
+    // Weihnachtsspecial: Gegen Frostbert immer mit vollem Leben (beim ersten Mal und bei jedem neuen Versuch gleich schwer)
+    if (t === 'boss' && game.run.world === 'frostbert' && game.run.hp < game.run.maxHp) {
+      game.run.hp = game.run.maxHp;
+      save();
+      toast('❄ Vor Frostberts Truhe taut ihr auf: volles Leben!');
+    }
     startCombat(node.enc, t, ({ won }) => {
       topbar();
+      if (!won && game.run.world === 'frostbert') { frostbertNiederlage(node); return; }
+      if (won && t !== 'boss' && game.run.world === 'frostbert') toast('✔ Gewonnen! Tippt auf den nächsten leuchtenden Raum.', 'good');
       if (!won) { runOver(false); return; }
       if (t === 'boss') { game.run.elitesWon += 0; roomDone(); return; }
       if (worldDef(game.run).ohneBelohnung) { roomDone(); return; }
       rewardScreen(t, roomDone);
     });
+    // Weihnachtsspecial: kurzer Lesehinweis beim Boss (nur beim ersten Mal)
+    if (t === 'boss' && game.run.world === 'frostbert') {
+      setTimeout(() => runTutorial('frostbertboss', [{ sel: '.foe .intent', text: '<b>Frostbert</b> zeigt seinen Plan als Code. Die Absicht oben nennt nur den Schaden <b>dieser</b> Runde. Lest den Code: Was macht <code>lawine(runde)</code> in den nächsten Runden? Plant danach, wann ihr angreift und wann ihr blockt.' }]), 600);
+    }
   } else if (t === 'schmiede') forgeRoom(node.forge, roomDone);
   else if (t === 'debug') debugRoom(roomDone);
   else if (t === 'haendler') shopRoom(roomDone);
@@ -589,8 +683,8 @@ function showTalents() {
 
 // ---------- Start ----------
 async function boot() {
-  // Weihnachtsspecial (?welt=frostbert): eigenständig, ohne Spielstand und ohne Natter
-  if (new URLSearchParams(location.search).get('welt') === 'frostbert') { startFrostbert(); return; }
+  // Rätsel-Fassung des Weihnachtsspecials (?welt=eistruhe): eigenständig, ohne Spielstand und ohne Natter (Ersatz ohne Internet)
+  if (new URLSearchParams(location.search).get('welt') === 'eistruhe') { startFrostbert(); return; }
   if (LINK_WELT) { setSaveSlot(LINK_WELT); document.body.classList.add('linkwelt'); }
   load();
   if (LINK_WELT) {
