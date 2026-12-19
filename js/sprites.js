@@ -98,7 +98,7 @@ export const ENEMY_SPRITES = {
     <text x="64" y="41" font-size="10" fill="#ffe14d" font-family="monospace" font-weight="700">else</text>
     <ellipse cx="80" cy="128" rx="16" ry="12" fill="#f6e3b0"/><circle cx="80" cy="128" r="7" fill="#c8243a"/><circle cx="80" cy="128" r="3" fill="#111"/>
     <path d="M66 150 L72 156 L78 150 L84 156 L90 150 L94 156" stroke="#f6e3b0" stroke-width="3" fill="none"/>`, 160, 180),
-  // Weihnachtsspecial: Frostbert, der Schneemann (Boss)
+  // Weihnachtsspecial: Eisbart, Frostberts Schneemann-Gehilfe (Boss)
   frostbert: svg(`<ellipse cx="80" cy="174" rx="48" ry="6" fill="rgba(0,0,0,.45)"/>
     <circle cx="80" cy="136" r="38" fill="#f4f8ff" stroke="#b9c8e6" stroke-width="3"/>
     <circle cx="80" cy="80" r="28" fill="#f4f8ff" stroke="#b9c8e6" stroke-width="3"/>

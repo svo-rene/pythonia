@@ -89,7 +89,7 @@ function frostbertTitel() {
     <p class="subtitle">Pythonia · Weihnachtsspecial</p>
     <div class="frostbert-box">
       <h3>Worum es geht</h3>
-      <p>Der Schneemann <b>Frostbert</b> hat eine Zahl für euren Safe-Code in seiner Eistruhe versteckt. Kämpft euch mit Zauberkarten durch zwei seiner Wachen und besiegt dann Frostbert selbst. Eure Zauber sind <b>Python-Code</b>: Was eine Karte bewirkt, steht nirgends dran, ihr müsst ihren Code lesen.</p>
+      <p>Der Eiskobold <b>Frostbert</b> hat eine Zahl für euren Safe-Code in seiner Eistruhe versteckt. Bewacht wird sie von seinem Gehilfen, dem Schneemann <b>Eisbart</b>. Kämpft euch mit Zauberkarten durch zwei kleine Wachen und besiegt dann Eisbart. Eure Zauber sind <b>Python-Code</b>: Was eine Karte bewirkt, steht nirgends dran, ihr müsst ihren Code lesen.</p>
       <h3>So geht’s</h3>
       <ol>
         <li>Tippt auf einen leuchtenden Raum der Karte. Im ersten Kampf zeigt euch ein Zeigefinger Schritt für Schritt, wie alles geht.</li>
@@ -115,7 +115,7 @@ function frostbertNiederlage(node) {
   app().innerHTML = `<div class="title-screen frostbert-titel">
     <div class="frostbert-bild">${enemySprite('frostbert')}</div>
     <h1>❄ Eingefroren!</h1>
-    <p class="sub">${node.typ === 'boss' ? '„Hohoho! So schnell bekommt ihr meine Zahl nicht!“, lacht Frostbert.' : 'Frostberts Wache hat euch eingefroren.'}</p>
+    <p class="sub">${node.typ === 'boss' ? '„Hohoho! So schnell bekommt ihr Frostberts Zahl nicht!“, lacht Eisbart.' : 'Frostberts Wache hat euch eingefroren.'}</p>
     <p class="act-intro">Kein Problem: Ihr taut sofort wieder auf und versucht denselben Kampf noch einmal, mit vollem Leben. Tipp: Lest vor jedem Zug den Code über dem Gegner. Wie viel Schaden plant er? Dann lohnt sich Block.</p>
     <div class="menu"><button class="btn big" data-a="retry">❄ Kampf nochmal</button></div></div>`;
   app().querySelector('[data-a="retry"]').addEventListener('click', () => {
@@ -135,9 +135,9 @@ function frostbertSieg() {
   topbar();
   app().innerHTML = `<div class="title-screen frostbert-titel">
     <div class="frostbert-bild geschmolzen">${enemySprite('frostbert')}</div>
-    <h1>🎁 Frostbert ist geschmolzen!</h1>
-    <p class="sub">Frostbert ist nur noch eine Pfütze mit Hut. Die Eistruhe springt auf, und darin liegt ein Zettel.</p>
-    <p class="frostbert-sagt">„Grrr … na gut. Ihr habt meinen Code gelesen. Hier ist meine Zahl.“</p>
+    <h1>🎁 Eisbart ist geschmolzen!</h1>
+    <p class="sub">Eisbart ist nur noch eine Pfütze mit Hut. Frostberts Eistruhe springt auf, und darin liegt ein Zettel.</p>
+    <p class="frostbert-sagt">„Grrr … na gut. Ihr habt meinen Code gelesen. Frostbert wird toben, aber hier ist seine Zahl.“</p>
     <div class="frostbert-zahl">Eure Zahl für die Zahlenwand: <b>${FROSTBERT_ZAHL}</b></div>
     <p class="hint">Merkt euch die Zahl und macht mit eurem Escape Game weiter.</p>
     <div class="menu"><button class="btn secondary" data-a="new">Noch einmal spielen</button></div></div>`;
@@ -522,7 +522,7 @@ function enterRoom(node) {
     });
     // Weihnachtsspecial: kurzer Lesehinweis beim Boss (nur beim ersten Mal)
     if (t === 'boss' && game.run.world === 'frostbert') {
-      setTimeout(() => runTutorial('frostbertboss', [{ sel: '.foe .intent', text: '<b>Frostbert</b> zeigt seinen Plan als Code. Die Absicht oben nennt nur den Schaden <b>dieser</b> Runde. Lest den Code: Was macht <code>lawine(runde)</code> in den nächsten Runden? Plant danach, wann ihr angreift und wann ihr blockt.' }]), 600);
+      setTimeout(() => runTutorial('frostbertboss', [{ sel: '.foe .intent', text: '<b>Eisbart</b> zeigt seinen Plan als Code. Die Absicht oben nennt nur den Schaden <b>dieser</b> Runde. Lest den Code: Was macht <code>lawine(runde)</code> in den nächsten Runden? Plant danach, wann ihr angreift und wann ihr blockt.' }]), 600);
     }
   } else if (t === 'schmiede') forgeRoom(node.forge, roomDone);
   else if (t === 'debug') debugRoom(roomDone);

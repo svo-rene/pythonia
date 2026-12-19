@@ -79,11 +79,11 @@ let fehlerGesamt = 0;
 let gesperrt = false;
 let timer = null;
 
-/** Frostbert als SVG; je mehr Schlösser offen, desto mehr schmilzt er. */
+/** Eisbart (Frostberts Schneemann-Gehilfe) als SVG; je mehr Schlösser offen, desto mehr schmilzt er. */
 function schneemann(offen) {
   const s = 1 - offen * 0.14;
   const pfuetze = 30 + offen * 22;
-  return `<svg class="frost-mann" viewBox="0 0 200 230" role="img" aria-label="Frostbert, der Schneemann">
+  return `<svg class="frost-mann" viewBox="0 0 200 230" role="img" aria-label="Eisbart, Frostberts Schneemann-Gehilfe">
     <ellipse cx="100" cy="218" rx="${pfuetze}" ry="8" fill="#5fa8ff" opacity="0.45"/>
     <g transform="translate(100 214) scale(${s.toFixed(2)}) translate(-100 -214)">
       <circle cx="100" cy="170" r="46" fill="#f4f8ff" stroke="#b9c8e6" stroke-width="3"/>
@@ -118,7 +118,7 @@ function start() {
     <div class="frost-buehne">${schneemann(0)}
       <div class="frost-box">
         <h3>Worum es geht</h3>
-        <p>Der Schneemann <b>Frostbert</b> hat eine Zahl für den Safe-Code in seiner Eistruhe versteckt. Die Truhe hat <b>vier Eisschlösser</b>. Jedes Schloss ist ein kleines Python-Programm. Sagt ihr richtig vorher, was es ausgibt, taut das Schloss auf. Sind alle vier offen, springt die Truhe auf, und ihr bekommt eure Zahl für die Zahlenwand.</p>
+        <p>Der Eiskobold <b>Frostbert</b> hat eine Zahl für den Safe-Code in seiner Eistruhe versteckt. Die Truhe hat <b>vier Eisschlösser</b>. Jedes Schloss ist ein kleines Python-Programm. Sagt ihr richtig vorher, was es ausgibt, taut das Schloss auf. Sind alle vier offen, springt die Truhe auf, und ihr bekommt eure Zahl für die Zahlenwand.</p>
         <h3>So geht’s</h3>
         <ol>
           <li>Lest den Code auf dem Schloss gemeinsam. Niemand erklärt ihn euch, ihr müsst ihn lesen.</li>
@@ -202,7 +202,7 @@ function geschafft() {
   fehler = 0;
   const form = app().querySelector('.frost-eingabe');
   form.querySelectorAll('input, button').forEach((el) => { el.disabled = true; });
-  meldungSetzen(`<b>🔓 Richtig!</b> Das Schloss taut auf, Frostbert schmilzt ein Stück.<br><span class="hint">${esc(s.weg)}</span>
+  meldungSetzen(`<b>🔓 Richtig!</b> Das Schloss taut auf, Frostberts Wächter Eisbart schmilzt ein Stück.<br><span class="hint">${esc(s.weg)}</span>
     <div class="row"><button class="btn" data-a="weiter">${letztes ? '🎁 Truhe öffnen' : `Weiter zu Schloss ${nr + 2}`}</button></div>`, 'richtig');
   const b = app().querySelector('[data-a="weiter"]');
   b.focus();
@@ -220,7 +220,7 @@ function ende() {
     <div class="frost-buehne">${schneemann(SCHLOESSER.length)}
       <div class="frost-box frost-ende">
         <h3>🎁 Die Truhe springt auf!</h3>
-        <p>Frostbert ist nur noch eine Pfütze mit Hut. Die Truhe springt auf, und darin liegt ein Zettel:</p>
+        <p>Eisbart ist nur noch eine Pfütze mit Hut. Die Truhe springt auf, und darin liegt ein Zettel:</p>
         <div class="frost-zahl">Eure Zahl für die Zahlenwand: <b>${ZAHL}</b></div>
         <p class="hint small">Geschafft mit ${fehlerGesamt} ${fehlerGesamt === 1 ? 'Fehlversuch' : 'Fehlversuchen'}. Merkt euch die Zahl und macht mit eurem Escape Game weiter.</p>
         <div class="row"><button class="btn secondary" data-a="neu">Noch einmal von vorn</button></div>

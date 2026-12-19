@@ -1553,7 +1553,7 @@ Object.assign(ENEMIES, {
     code: 'runde += 1\nif runde % 2 == 1:\n    leben -= 4\nelse:\n    leben -= 10' },
   // Schwer (Wunsch der Lehrkraft 9/10): Die Lawine verdoppelt sich jede Runde (6, 12, 24, 48). Wer in Runde 4 noch steht, verliert.
   // Gewinnt sicher, wer früh angreift (Schneeball, solange Frostbert viel Leben hat), Block erst für die 24 aufhebt und den Schneeengel unter 13 Leben spielt.
-  frostbert: { name: 'Frostbert', hp: 66, boss: true, mem: { runde: 0 },
+  frostbert: { name: 'Eisbart (Frostberts Gehilfe)', hp: 66, boss: true, mem: { runde: 0 },
     code: 'def lawine(n):\n    if n == 0:\n        return 3\n    return 2 * lawine(n - 1)\nrunde += 1\nleben -= lawine(runde)' },
 });
 Object.assign(ENCOUNTERS, { wichtel: ['schneewichtel'], zapfengolem: ['zapfengolem'], frostbert: ['frostbert'] });
@@ -1561,4 +1561,4 @@ WORLDS.frostbert = { name: 'Frostberts Eistruhe', icon: '☃', nach: 1, level: 1
   plan: [{ typ: 'kampf', pool: ['wichtel'] }, { typ: 'kampf', pool: ['zapfengolem'] }],
   nurLink: true, nurSet: true, ohneBelohnung: true, ohneRegel: true, ohneRelikte: true, ohneKartentext: true, tempo: 0.3, leben: 30,
   startdeck: ['funke', 'funke', 'schutz', 'schutz', 'schneeball', 'zapfenhagel', 'geschenkeregen', 'plaetzchenschild', 'lebkuchenturm', 'schneeengel'],
-  text: 'Weihnachtsspecial: zwei kleine Kämpfe, dann der Schneemann Frostbert.' };
+  text: 'Weihnachtsspecial: zwei kleine Kämpfe, dann Frostberts Gehilfe, der Schneemann Eisbart.' };
