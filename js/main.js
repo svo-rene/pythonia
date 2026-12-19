@@ -11,6 +11,7 @@ import { startCombat, rerenderCombat } from './combat.js';
 import { forgeRoom, debugRoom, shopRoom, restRoom, rewardScreen } from './rooms.js';
 import { app, esc, modal, toast, cardView, codeView } from './ui.js';
 import { weltkarteSVG, ORTE as KARTEN_ORTE, KARTE_B, KARTE_H } from './weltkarte.js';
+import { startFrostbert } from './frostbert.js';
 
 // ---------- Kopfleiste ----------
 function topbar() {
@@ -588,6 +589,8 @@ function showTalents() {
 
 // ---------- Start ----------
 async function boot() {
+  // Weihnachtsspecial (?welt=frostbert): eigenständig, ohne Spielstand und ohne Natter
+  if (new URLSearchParams(location.search).get('welt') === 'frostbert') { startFrostbert(); return; }
   if (LINK_WELT) { setSaveSlot(LINK_WELT); document.body.classList.add('linkwelt'); }
   load();
   if (LINK_WELT) {

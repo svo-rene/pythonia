@@ -38,6 +38,10 @@ Ein geschaffter Akt öffnet den nächsten; man kann jeden offenen Akt direkt sta
 - **Boss Labyrinthkönigin (240 LP, langer Kampf):** Absicht sichtbar (mit Lesehilfe wie bei allen Gegnern), sie ändert sich mit jeder gespielten Karte. Drei Phasen über `phasen` im Gegner (unter 160 und unter 80 LP, mit der Prüfungsstufe skaliert): Dann tauscht `phasenWechsel()` in combat.js ihren Code aus, Meldung „verwandelt sich – lies ihren Code neu“. Phase 1: greift nur in geraden Runden an (14). Phase 2: neu heilt sie sich in Lauerrunden um 10 pro Weg, wenn man Block hat. Phase 3: Grenze 11 (25 Schaden), neu 5 extra, wenn man die Energie auf 0 gespielt hat. Sonderregel im Labyrinth: „Fluch der Abkürzung“ (Karten mit höchstens 2 Codezeilen kosten 1 mehr) oder „Kraftlos“, nie Regeln gegen lange Karten oder if.
 - **Darstellung:** In Link-Welten breitere Karten und Gegner; Dictionaries im Code ein Eintrag pro Zeile; umgebrochene Zeilen laufen eingerückt unter ihrem Code weiter (`codeView`, Klasse `.lc`/`.ind`).
 
+## Weihnachtsspecial per Link: Frostberts Eistruhe
+
+`index.html?welt=frostbert` öffnet ein kurzes Code-Lese-Rätsel (5–8 Minuten, für Teams an einem Rechner, z. B. als Station in einem Escape Game). Der Schneemann Frostbert hat den Weihnachtsmann in eine Truhe mit vier Eisschlössern gesperrt; jedes Schloss ist ein kleines Python-Programm (while mit `//`, Rekursion wie Fibonacci, Liste mit `append`/`insert`, Zählen der Aufrufe), dessen Ausgabe man vorhersagt. Falsch: einige Sekunden eingefroren, ab dem zweiten Fehlversuch ein Tipp. Am Ende zeigt die Truhe die Zahl für die Zahlenwand (`ZAHL` in `js/frostbert.js`). Eigenständig in `js/frostbert.js`: kein Spielstand, kein Natter, das normale Spiel bleibt unberührt.
+
 ## Akte
 
 | Akt | Name | Thema | Besonderes |

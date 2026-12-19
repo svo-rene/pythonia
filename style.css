@@ -555,3 +555,29 @@ body.linkwelt .foe.boss { width: 330px; }
 .card-baum rect { fill: #262042; stroke: #8f86c9; stroke-width: 1; }
 .card-baum text { font: 9.5px ui-sans-serif, system-ui, sans-serif; fill: #ece9fb; text-anchor: middle; }
 .card-baum text .zahl { fill: #ffb454; font-weight: 700; }
+
+/* Weihnachtsspecial Frostbert (index.html?welt=frostbert) */
+.frost { max-width: 1040px; margin: 0 auto; padding: 16px; }
+.frost-titel { text-align: center; color: #cfe6ff; margin: 6px 0 14px; }
+.frost-buehne { display: flex; gap: 20px; align-items: flex-start; }
+.frost-mann { width: 190px; flex: none; margin-top: 30px; }
+.frost-box { flex: 1; min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 18px; }
+.frost-box h3 { margin: 4px 0 8px; }
+.frost-box ol { padding-left: 1.3em; }
+.frost-box ol li { margin: 4px 0; }
+.frost pre.code { font-size: 18px; }
+.frost-eingabe { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+.frost-eingabe input { font: 18px ui-monospace, Consolas, monospace; padding: 6px 10px; width: 12em; background: var(--code-bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; margin-left: 6px; }
+.frost-meldung { margin-top: 10px; padding: 8px 12px; border-radius: 8px; min-height: 1.5em; }
+.frost-meldung:empty { display: none; }
+.frost-meldung.falsch { background: rgba(95, 168, 255, 0.18); border: 1px solid var(--block); }
+.frost-meldung.richtig { background: rgba(123, 227, 143, 0.15); border: 1px solid var(--good); }
+.frost-meldung.info { background: var(--panel2); border: 1px solid var(--line); }
+.frost-tipp { margin: 6px 0 0; }
+.frost-schloesser { display: flex; justify-content: center; gap: 14px; font-size: 1.8em; margin-bottom: 6px; }
+.frost-schloesser span { opacity: 0.55; }
+.frost-schloesser span.auf, .frost-schloesser span.jetzt { opacity: 1; }
+.frost-schloesser span.jetzt { filter: drop-shadow(0 0 6px #9fd0ff); }
+.frost-zahl { font-size: 1.6em; text-align: center; margin: 16px 0; padding: 14px; border: 2px solid var(--accent); border-radius: var(--radius); background: rgba(255, 204, 77, 0.1); }
+.frost-zahl b { font-size: 1.5em; color: var(--accent); }
+@media (max-width: 720px) { .frost-buehne { flex-direction: column; align-items: center; } .frost-mann { width: 130px; margin-top: 0; } }
