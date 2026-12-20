@@ -66,7 +66,8 @@ const neuerRun = () => (LINK_WELT === 'frostbert' ? frostbertStart() : LINK_WELT
 
 // ---------- Weihnachtsspecial: Frostberts Eistruhe (?welt=frostbert) ----------
 // Kurzer Lauf ohne Figurenwahl: zwei kleine Kämpfe, dann Frostbert. Besiegt verrät er die Zahl.
-const FROSTBERT_ZAHL = 9;
+// LK 12 bekommt über ?lk=12 eine andere Zahl (eigener Kurzlink frost-pythonia12)
+const FROSTBERT_ZAHL = new URLSearchParams(location.search).get('lk') === '12' ? 12 : 9;
 
 /** Startet den Lauf sofort mit fester Figur (keine Figurenwahl, spart Zeit). */
 function frostbertStart() {
